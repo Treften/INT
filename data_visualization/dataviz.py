@@ -145,9 +145,9 @@ def calc_features(data, draw: bool = False):
             nose_to_mouth = dist(landmarks, 33, 51)
 
             symmetry = np.mean([
-                abs(dist(36, 48) - dist(45, 54)),
-                abs(dist(39, 48) - dist(42, 54)),
-                abs(dist(21, 39) - dist(22, 42)),
+                abs(dist(landmarks, 36, 48) - dist(landmarks, 45, 54)),
+                abs(dist(landmarks, 39, 48) - dist(landmarks, 42, 54)),
+                abs(dist(landmarks, 21, 39) - dist(landmarks, 22, 42)),
             ]) / face_width
 
 
