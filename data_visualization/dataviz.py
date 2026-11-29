@@ -97,8 +97,8 @@ def compare_class_separation(points, targets, name):
     )
     print(f"Отношение расстояний: {ratio:.4f}")
 
-def dist(a, b):
-    return np.linalg.norm(a - b)
+def dist(lm, i, j):
+    return np.linalg.norm(lm[i] - lm[j])
 def angle(lm, i, j, k):
     a = lm[i] - lm[j]
     b = lm[k] - lm[j]
@@ -124,19 +124,25 @@ def calc_features(data, draw: bool = False):
             #feat.append(nose_dist)
             targets.append(sample.labels)
 
-            face_width = np.linalg.norm(landmarks[0] - landmarks[16])
-            face_height = dist(27, 8) + 1e-8
-            mouth_width = dist(landmarks[48], landmarks[54])
-            mouth_height = dist(landmarks[51], landmarks[57])
-            eye_left_width = dist(36, 39)
-            eye_right_width = dist(42, 45)
-            eye_left_height = (dist(37, 41) + dist(38, 40)) / 2
-            eye_right_height = (dist(43, 47) + dist(44, 46)) / 2
-            brow_left_height = dist(21, 39)
-            brow_right_height = dist(22, 42)
-            brow_distance = dist(21, 22)
-            nose_width = dist(31, 35)
-            nose_to_mouth = dist(33, 51)
+            face_width = dist(landmarks, 0, 16)
+            face_height = dist(landmarks, 27, 8)
+
+            mouth_width = dist(landmarks, 48, 54)
+            mouth_height = dist(landmarks, 51, 57)
+
+            eye_left_width = dist(landmarks, 36, 39)
+            eye_right_width = dist(landmarks, 42, 45)
+
+            eye_left_height = (dist(landmarks, 37, 41) +dist(landmarks, 38, 40)) / 2
+
+            eye_right_height = (dist(landmarks, 43, 47) +dist(landmarks, 44, 46)) / 2
+
+            brow_left_height = dist(landmarks, 21, 39)
+            brow_right_height = dist(landmarks, 22, 42)
+            brow_distance = dist(landmarks, 21, 22)
+
+            nose_width = dist(landmarks, 31, 35)
+            nose_to_mouth = dist(landmarks, 33, 51)
 
             symmetry = np.mean([
                 abs(dist(36, 48) - dist(45, 54)),
@@ -158,15 +164,15 @@ def calc_features(data, draw: bool = False):
                 brow_distance / face_width,
                 nose_width / face_width,
                 nose_to_mouth / face_height,
-                angle(landmarks, 48, 51, 54),
-                angle(landmarks, 36, 39, 42),
-                angle(landmarks, 39, 42, 45),
-                symmetry,
+                #angle(landmarks, 48, 51, 54),
+                #angle(landmarks, 36, 39, 42),
+                #angle(landmarks, 39, 42, 45),
+                #symmetry,
             ], dtype=np.float32)
 
             features = np.concatenate([
                 features.flatten(),
-                #geometry,
+                geometry,
             ])
 
             feat.append(features)
