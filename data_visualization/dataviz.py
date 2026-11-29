@@ -153,17 +153,17 @@ def calc_features(data, draw: bool = False):
 
             features = (landmarks - lm_ref) / (face_width + 1e-8)
             geometry = np.asarray([
-                mouth_width / face_width,
-                mouth_height / (mouth_width + 1e-8),
-                eye_left_width / face_width,
-                eye_right_width / face_width,
-                eye_left_height / (eye_left_width + 1e-8),
-                eye_right_height / (eye_right_width + 1e-8),
-                brow_left_height / face_height,
-                brow_right_height / face_height,
-                brow_distance / face_width,
-                nose_width / face_width,
-                nose_to_mouth / face_height,
+                # mouth_width / face_width,
+                # mouth_height / (mouth_width + 1e-8),
+                # eye_left_width / face_width,
+                # eye_right_width / face_width,
+                # eye_left_height / (eye_left_width + 1e-8),
+                # eye_right_height / (eye_right_width + 1e-8),
+                # brow_left_height / face_height,
+                # brow_right_height / face_height,
+                # brow_distance / face_width,
+                # nose_width / face_width,
+                # nose_to_mouth / face_height,
                 angle(landmarks, 48, 51, 54),
                 angle(landmarks, 36, 39, 42),
                 angle(landmarks, 39, 42, 45),
@@ -171,7 +171,7 @@ def calc_features(data, draw: bool = False):
             ], dtype=np.float32)
 
             features = np.concatenate([
-                features.flatten(),
+                #features.flatten(),
                 geometry,
             ])
 
@@ -248,7 +248,7 @@ def run_tsne(feat, targets, pca_dim=50, tsne_dim=2):
     model = torchTSNE(n_points=feat.shape[0], n_dim=tsne_dim)
     print("wrapper")
     w = Wrapper(model, cuda=True, batchsize=feat.shape[0], epochs=5)
-    for itr in range(15):
+    for itr in range(10):
         w.fit(pij, i, j, offset=itr)
         # Visualize the results
     tsne_result = model.logits.weight.cpu().data.numpy()
