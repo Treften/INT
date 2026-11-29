@@ -164,14 +164,14 @@ def calc_features(data, draw: bool = False):
                 brow_distance / face_width,
                 nose_width / face_width,
                 nose_to_mouth / face_height,
-                #angle(landmarks, 48, 51, 54),
-                #angle(landmarks, 36, 39, 42),
-                #angle(landmarks, 39, 42, 45),
-                #symmetry,
+                angle(landmarks, 48, 51, 54),
+                angle(landmarks, 36, 39, 42),
+                angle(landmarks, 39, 42, 45),
+                symmetry,
             ], dtype=np.float32)
 
             features = np.concatenate([
-                #features.flatten(),
+                features.flatten(),
                 geometry,
             ])
 
