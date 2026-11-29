@@ -171,7 +171,7 @@ def calc_features(data, draw: bool = False):
             ], dtype=np.float32)
 
             features = np.concatenate([
-                features.flatten(),
+                #features.flatten(),
                 geometry,
             ])
 
