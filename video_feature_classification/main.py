@@ -182,7 +182,7 @@ def calc_features(data):
         np.asarray(clip_va_targets, dtype=np.float32),
     )
 
-
+rnd=43
 
 def classification(
     X_train, X_test, y_train, y_test,
@@ -194,33 +194,33 @@ def classification(
             *([PCA(n_components=min(
                 pca_dim, X_train.shape[1], X_train.shape[0] - 1
             ))] if pca_dim > 0 else []),
-            SVC(C=3.0, kernel="rbf", class_weight="balanced"),
+            SVC(C=3.0, kernel="rbf", class_weight="balanced", random_state=rnd),
         ),
         "Logistic Regression": make_pipeline(
             StandardScaler(),
             LogisticRegression(
-                C=1.0, max_iter=3000, class_weight="balanced"
+                C=1.0, max_iter=3000, class_weight="balanced", random_state=rnd
             ),
         ),
         "Extra Trees": ExtraTreesClassifier(
-            n_estimators=400,
+            n_estimators=300,
             min_samples_leaf=2,
             max_features=0.8,
             class_weight="balanced",
-            random_state=42,
+            random_state=rnd,
             n_jobs=-1,
         ),
         "Random Forest": RandomForestClassifier(
-            n_estimators=400,
+            n_estimators=300,
             min_samples_leaf=2,
             class_weight="balanced_subsample",
-            random_state=42,
+            random_state=rnd,
             n_jobs=-1,
         ),
-        "KNN": make_pipeline(
-            StandardScaler(),
-            KNeighborsClassifier(n_neighbors=15, weights="distance"),
-        ),
+        # "KNN": make_pipeline(
+        #     StandardScaler(),
+        #     KNeighborsClassifier(n_neighbors=15, weights="distance"),
+        # ),
     }
 
     results = {}
