@@ -131,7 +131,7 @@ def calc_features(data):
                         perimeter,
                         area / (perimeter ** 2 + 1e-8),
                     ], dtype=np.float32),
-                    #geometry_features(p),
+                    geometry_features(p),
                 ])
 
                 delta = (
@@ -145,8 +145,8 @@ def calc_features(data):
                     np.abs(delta).mean(axis=0),
                 ])
                 #feature = temporal
-                feature = base
-                #feature = np.concatenate([base, temporal])
+                #feature = base
+                feature = np.concatenate([base, temporal])
 
                 if not np.isfinite(feature).all():
                     rm_list.append(sample)
@@ -196,31 +196,31 @@ def classification(
             ))] if pca_dim > 0 else []),
             SVC(C=3.0, kernel="rbf", class_weight="balanced"),
         ),
-        # "Logistic Regression": make_pipeline(
-        #     StandardScaler(),
-        #     LogisticRegression(
-        #         C=1.0, max_iter=3000, class_weight="balanced"
-        #     ),
-        # ),
-        # "Extra Trees": ExtraTreesClassifier(
-        #     n_estimators=400,
-        #     min_samples_leaf=2,
-        #     max_features=0.8,
-        #     class_weight="balanced",
-        #     random_state=42,
-        #     n_jobs=-1,
-        # ),
-        # "Random Forest": RandomForestClassifier(
-        #     n_estimators=400,
-        #     min_samples_leaf=2,
-        #     class_weight="balanced_subsample",
-        #     random_state=42,
-        #     n_jobs=-1,
-        # ),
-        # "KNN": make_pipeline(
-        #     StandardScaler(),
-        #     KNeighborsClassifier(n_neighbors=15, weights="distance"),
-        # ),
+        "Logistic Regression": make_pipeline(
+            StandardScaler(),
+            LogisticRegression(
+                C=1.0, max_iter=3000, class_weight="balanced"
+            ),
+        ),
+        "Extra Trees": ExtraTreesClassifier(
+            n_estimators=400,
+            min_samples_leaf=2,
+            max_features=0.8,
+            class_weight="balanced",
+            random_state=42,
+            n_jobs=-1,
+        ),
+        "Random Forest": RandomForestClassifier(
+            n_estimators=400,
+            min_samples_leaf=2,
+            class_weight="balanced_subsample",
+            random_state=42,
+            n_jobs=-1,
+        ),
+        "KNN": make_pipeline(
+            StandardScaler(),
+            KNeighborsClassifier(n_neighbors=15, weights="distance"),
+        ),
     }
 
     results = {}
