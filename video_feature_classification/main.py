@@ -131,7 +131,7 @@ def calc_features(data):
                         perimeter,
                         area / (perimeter ** 2 + 1e-8),
                     ], dtype=np.float32),
-                    geometry_features(p),
+                    #geometry_features(p),
                 ])
 
                 delta = (
@@ -145,8 +145,8 @@ def calc_features(data):
                     np.abs(delta).mean(axis=0),
                 ])
                 #feature = temporal
-                #feature = base
-                feature = np.concatenate([base, temporal])
+                feature = base
+                #feature = np.concatenate([base, temporal])
 
                 if not np.isfinite(feature).all():
                     rm_list.append(sample)
@@ -182,78 +182,137 @@ def calc_features(data):
         np.asarray(clip_va_targets, dtype=np.float32),
     )
 
-rnd=42
+# rnd=42  # Глобальная переменная больше не нужна, сиды задаются внутри функции
 
 def classification(
     X_train, X_test, y_train, y_test,
     accuracy_fn=None, pca_dim=0,
 ):
-    models = {
-        "SVM": make_pipeline(
-            StandardScaler(),
-            *([PCA(n_components=min(
-                pca_dim, X_train.shape[1], X_train.shape[0] - 1
-            ))] if pca_dim > 0 else []),
-            SVC(C=3.0, kernel="rbf", class_weight="balanced", random_state=rnd),
-        ),
-        "Logistic Regression": make_pipeline(
-            StandardScaler(),
-            LogisticRegression(
-                C=1.0, max_iter=3000, class_weight="balanced", random_state=rnd
+    seeds = [42, 123, 2]  
+    results_per_seed = {}
+    
+    best_model = None
+    best_pred = None
+
+    for seed in seeds:
+        print(f"\n{'='*20} Seed: {seed} {'='*20}")
+        
+        models = {
+            "SVM": make_pipeline(
+                StandardScaler(),
+                *([PCA(n_components=min(
+                    pca_dim, X_train.shape[1], X_train.shape[0] - 1
+                ))] if pca_dim > 0 else []),
+                SVC(C=3.0, kernel="rbf", class_weight="balanced", random_state=seed),
             ),
-        ),
-        "Extra Trees": ExtraTreesClassifier(
-            n_estimators=300,
-            min_samples_leaf=2,
-            max_features=0.8,
-            class_weight="balanced",
-            random_state=rnd,
-            n_jobs=-1,
-        ),
-        "Random Forest": RandomForestClassifier(
-            n_estimators=300,
-            min_samples_leaf=2,
-            class_weight="balanced_subsample",
-            random_state=rnd,
-            n_jobs=-1,
-        ),
-        # "KNN": make_pipeline(
-        #     StandardScaler(),
-        #     KNeighborsClassifier(n_neighbors=15, weights="distance"),
-        # ),
-    }
+            "Logistic Regression": make_pipeline(
+                StandardScaler(),
+                LogisticRegression(
+                    C=1.0, max_iter=3000, class_weight="balanced", random_state=seed
+                ),
+            ),
+            "Extra Trees": ExtraTreesClassifier(
+                n_estimators=300,
+                min_samples_leaf=2,
+                max_features=0.8,
+                class_weight="balanced",
+                random_state=seed,
+                n_jobs=-1,
+            ),
+            "Random Forest": RandomForestClassifier(
+                n_estimators=300,
+                min_samples_leaf=2,
+                class_weight="balanced_subsample",
+                random_state=seed,
+                n_jobs=-1,
+            ),
+        }
 
-    results = {}
-    for name, model in models.items():
-        model.fit(X_train, y_train)
-        pred = model.predict(X_test)
+        results = {}
+        for name, model in models.items():
+            model.fit(X_train, y_train)
+            pred = model.predict(X_test)
 
-        results[name] = {
-        "model": model,
-        "pred": pred,
-        "accuracy": accuracy_score(y_test, pred),
-        "precision": precision_score(
-            y_test, pred, average="macro", zero_division=0
-        ),
-        "recall": recall_score(
-            y_test, pred, average="macro", zero_division=0
-        ),
-        "macro_f1": f1_score(
-            y_test, pred, average="macro", zero_division=0
-        ),
-    }
+            results[name] = {
+                "model": model,
+                "pred": pred,
+                "accuracy": accuracy_score(y_test, pred),
+                "precision": precision_score(
+                    y_test, pred, average="macro", zero_division=0
+                ),
+                "recall": recall_score(
+                    y_test, pred, average="macro", zero_division=0
+                ),
+                "macro_f1": f1_score(
+                    y_test, pred, average="macro", zero_division=0
+                ),
+            }
 
+            print(
+                f"\n{name}: "
+                f"accuracy={results[name]['accuracy']:.4f}, "
+                f"precision={results[name]['precision']:.4f}, "
+                f"recall={results[name]['recall']:.4f}, "
+                f"macro-F1={results[name]['macro_f1']:.4f}"
+            )
+
+        print("\nСравнение моделей:")
+        for name, result in sorted(
+            results.items(),
+            key=lambda item: item[1]["macro_f1"],
+            reverse=True,
+        ):
+            print(
+                f"{name:22s} "
+                f"accuracy={result['accuracy']:.4f} "
+                f"macro-F1={result['macro_f1']:.4f}"
+            )
+
+        name = "Extra Trees"
+        model = results[name]["model"]
+        y_pred = results[name]["pred"]
+
+        print(f"\nClassification report: {name}")
+        print(classification_report(
+            y_test, y_pred, zero_division=0
+        ))
+
+        if accuracy_fn is not None:
+            accuracy_fn.by_frames(y_pred)
+            accuracy_fn.by_clips(y_pred)
+
+        results_per_seed[seed] = results
+        best_model = model
+        best_pred = y_pred
+
+
+    print("\n" + "="*20 + " Средние значения " + "="*20)
+    avg_metrics = {}
+    
+    for name in models.keys():
+        accs = [results_per_seed[s][name]["accuracy"] for s in seeds]
+        precs = [results_per_seed[s][name]["precision"] for s in seeds]
+        recs = [results_per_seed[s][name]["recall"] for s in seeds]
+        f1s = [results_per_seed[s][name]["macro_f1"] for s in seeds]
+        
+        avg_metrics[name] = {
+            "accuracy": sum(accs) / len(seeds),
+            "precision": sum(precs) / len(seeds),
+            "recall": sum(recs) / len(seeds),
+            "macro_f1": sum(f1s) / len(seeds),
+        }
+        
         print(
-            f"\n{name}: "
-            f"accuracy={results[name]['accuracy']:.4f}, "
-            f"precision={results[name]['precision']:.4f}, "
-            f"recall={results[name]['recall']:.4f}, "
-            f"macro-F1={results[name]['macro_f1']:.4f}"
+            f"{name:22s} "
+            f"accuracy={avg_metrics[name]['accuracy']:.4f}, "
+            f"precision={avg_metrics[name]['precision']:.4f}, "
+            f"recall={avg_metrics[name]['recall']:.4f}, "
+            f"macro-F1={avg_metrics[name]['macro_f1']:.4f}"
         )
 
-    print("\nСравнение моделей:")
+    print("\nСравнение средних моделей:")
     for name, result in sorted(
-        results.items(),
+        avg_metrics.items(),
         key=lambda item: item[1]["macro_f1"],
         reverse=True,
     ):
@@ -263,20 +322,7 @@ def classification(
             f"macro-F1={result['macro_f1']:.4f}"
         )
 
-    name = "SVM"
-    model = results[name]["model"]
-    y_pred = results[name]["pred"]
-
-    print(f"\nClassification report: {name}")
-    print(classification_report(
-        y_test, y_pred, zero_division=0
-    ))
-
-    if accuracy_fn is not None:
-        accuracy_fn.by_frames(y_pred)
-        accuracy_fn.by_clips(y_pred)
-
-    return model, y_pred
+    return best_model, best_pred
 
 def regression(X_train, X_test, y_train, y_test, accuracy_fn):
     models = {
