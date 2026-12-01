@@ -182,7 +182,6 @@ def calc_features(data):
         np.asarray(clip_va_targets, dtype=np.float32),
     )
 
-# rnd=42  # Глобальная переменная больше не нужна, сиды задаются внутри функции
 
 def classification(
     X_train, X_test, y_train, y_test,
