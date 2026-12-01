@@ -182,7 +182,7 @@ def calc_features(data):
         np.asarray(clip_va_targets, dtype=np.float32),
     )
 
-rnd=44
+rnd=42
 
 def classification(
     X_train, X_test, y_train, y_test,
