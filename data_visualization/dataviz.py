@@ -373,8 +373,8 @@ def draw_comparison(pca_points, tsne_points, targets):
 
 def run_tsne(feat, targets, pca_dim=50, tsne_dim=2):
     print("run_tsne")
-    #scaler = StandardScaler()
-    #feat = scaler.fit_transform(feat)
+    scaler = StandardScaler()
+    feat = scaler.fit_transform(feat)
     pca_result = PCA(n_components=2).fit_transform(feat)
     if pca_dim > 0:
         print("pca")
@@ -402,10 +402,8 @@ def run_tsne(feat, targets, pca_dim=50, tsne_dim=2):
         # Visualize the results
     tsne_result = model.logits.weight.cpu().data.numpy()
 
-    pca_plot = (
-        pca_result - pca_result.mean(axis=0)
-    ) / (pca_result.std(axis=0) + 1e-8)
-    draw_comparison(pca_plot, tsne_result, targets)
+    
+    draw_comparison(pca_result, tsne_result, targets)
     compare_class_separation(pca_result, targets, "PCA")
     compare_class_separation(tsne_result, targets, "t-SNE")
 
