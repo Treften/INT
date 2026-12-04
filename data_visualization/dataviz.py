@@ -157,182 +157,182 @@ def extract_spatial_features(landmarks):
         geometry,
     ]).astype(np.float32)
 
-def calc_features(data, draw: bool = False):
-    feat, targets = [], []
-    print(len(data))
-    for clip in data:
-
-        # TODO: придумайте способы вычисления признаков на основе ключевых точек
-        # distance between landmarks
-        for i, sample in enumerate(clip.data_samples):
-            if i % 8 != 0:
-                continue
-            nose_dist = []
-            lm_ref = sample.landmarks[30]  # point on the nose
-            landmarks = np.asarray(sample.landmarks, dtype=np.float32)
-            for j in range(len(sample.landmarks)):
-                lm = sample.landmarks[j]
-                nose_dist.append(np.sqrt((lm_ref[0] - lm[0]) ** 2 + (lm_ref[1] - lm[1]) ** 2))
-            #feat.append(nose_dist)
-            targets.append(sample.labels)
-
-            face_width = dist(landmarks, 0, 16)
-            face_height = dist(landmarks, 27, 8)
-
-            mouth_width = dist(landmarks, 48, 54)
-            mouth_height = dist(landmarks, 51, 57)
-
-            eye_left_width = dist(landmarks, 36, 39)
-            eye_right_width = dist(landmarks, 42, 45)
-
-            eye_left_height = (dist(landmarks, 37, 41) +dist(landmarks, 38, 40)) / 2
-
-            eye_right_height = (dist(landmarks, 43, 47) +dist(landmarks, 44, 46)) / 2
-
-            brow_left_height = dist(landmarks, 21, 39)
-            brow_right_height = dist(landmarks, 22, 42)
-            brow_distance = dist(landmarks, 21, 22)
-
-            nose_width = dist(landmarks, 31, 35)
-            nose_to_mouth = dist(landmarks, 33, 51)
-
-            symmetry = np.mean([
-                abs(dist(landmarks, 36, 48) - dist(landmarks, 45, 54)),
-                abs(dist(landmarks, 39, 48) - dist(landmarks, 42, 54)),
-                abs(dist(landmarks, 21, 39) - dist(landmarks, 22, 42)),
-            ]) / face_width
-
-
-            features = (landmarks - lm_ref) / (face_width + 1e-8)
-            geometry = np.asarray([
-                mouth_width / face_width,
-                mouth_height / (mouth_width + 1e-8),
-                eye_left_width / face_width,
-                eye_right_width / face_width,
-                eye_left_height / (eye_left_width + 1e-8),
-                eye_right_height / (eye_right_width + 1e-8),
-                brow_left_height / face_height,
-                brow_right_height / face_height,
-                brow_distance / face_width,
-                nose_width / face_width,
-                nose_to_mouth / face_height,
-                #angle(landmarks, 48, 51, 54),
-                #angle(landmarks, 36, 39, 42),
-                #angle(landmarks, 39, 42, 45),
-                #symmetry,
-            ], dtype=np.float32)
-
-            features = np.concatenate([
-                features.flatten(),
-                geometry,
-            ])
-
-            feat.append(features)
-            if draw:
-                img = cv2.cv.LoadImage(sample.img_rel_path)
-                for lm in sample.landmarks:
-                    cv2.circle(img, (int(lm[0]), int(lm[1])), 3, (0, 0, 255), -1)
-                cv2.imshow(sample.text_labels, img)
-                cv2.waitKey(100)
-
-    print("feat count:", len(feat))
-    return np.asarray(feat, dtype=np.float32), np.asarray(targets, dtype=np.float32)
-
-# def calc_features(data, draw: bool = False, frame_step: int = 8):
+# def calc_features(data, draw: bool = False):
 #     feat, targets = [], []
-
-#     print("clips count:", len(data))
-
+#     print(len(data))
 #     for clip in data:
-#         spatial_features = []
-#         clip_targets = []
-#         frame_indices = []
 
+#         # TODO: придумайте способы вычисления признаков на основе ключевых точек
+#         # distance between landmarks
 #         for i, sample in enumerate(clip.data_samples):
-#             if i % frame_step != 0:
+#             if i % 8 != 0:
 #                 continue
+#             nose_dist = []
+#             lm_ref = sample.landmarks[30]  # point on the nose
+#             landmarks = np.asarray(sample.landmarks, dtype=np.float32)
+#             for j in range(len(sample.landmarks)):
+#                 lm = sample.landmarks[j]
+#                 nose_dist.append(np.sqrt((lm_ref[0] - lm[0]) ** 2 + (lm_ref[1] - lm[1]) ** 2))
+#             #feat.append(nose_dist)
+#             targets.append(sample.labels)
 
-#             landmarks = np.asarray(
-#                 sample.landmarks,
-#                 dtype=np.float32
-#             )
+#             face_width = dist(landmarks, 0, 16)
+#             face_height = dist(landmarks, 27, 8)
 
-#             spatial = extract_spatial_features(landmarks)
+#             mouth_width = dist(landmarks, 48, 54)
+#             mouth_height = dist(landmarks, 51, 57)
 
-#             spatial_features.append(spatial)
-#             clip_targets.append(sample.labels)
-#             frame_indices.append(i)
+#             eye_left_width = dist(landmarks, 36, 39)
+#             eye_right_width = dist(landmarks, 42, 45)
 
+#             eye_left_height = (dist(landmarks, 37, 41) +dist(landmarks, 38, 40)) / 2
+
+#             eye_right_height = (dist(landmarks, 43, 47) +dist(landmarks, 44, 46)) / 2
+
+#             brow_left_height = dist(landmarks, 21, 39)
+#             brow_right_height = dist(landmarks, 22, 42)
+#             brow_distance = dist(landmarks, 21, 22)
+
+#             nose_width = dist(landmarks, 31, 35)
+#             nose_to_mouth = dist(landmarks, 33, 51)
+
+#             symmetry = np.mean([
+#                 abs(dist(landmarks, 36, 48) - dist(landmarks, 45, 54)),
+#                 abs(dist(landmarks, 39, 48) - dist(landmarks, 42, 54)),
+#                 abs(dist(landmarks, 21, 39) - dist(landmarks, 22, 42)),
+#             ]) / face_width
+
+
+#             features = (landmarks - lm_ref) / (face_width + 1e-8)
+#             geometry = np.asarray([
+#                 mouth_width / face_width,
+#                 mouth_height / (mouth_width + 1e-8),
+#                 eye_left_width / face_width,
+#                 eye_right_width / face_width,
+#                 eye_left_height / (eye_left_width + 1e-8),
+#                 eye_right_height / (eye_right_width + 1e-8),
+#                 brow_left_height / face_height,
+#                 brow_right_height / face_height,
+#                 brow_distance / face_width,
+#                 nose_width / face_width,
+#                 nose_to_mouth / face_height,
+#                 #angle(landmarks, 48, 51, 54),
+#                 #angle(landmarks, 36, 39, 42),
+#                 #angle(landmarks, 39, 42, 45),
+#                 #symmetry,
+#             ], dtype=np.float32)
+
+#             features = np.concatenate([
+#                 features.flatten(),
+#                 geometry,
+#             ])
+
+#             feat.append(features)
 #             if draw:
-#                 img = cv2.imread(str(sample.img_rel_path))
-
-#                 if img is not None:
-#                     for lm in landmarks:
-#                         cv2.circle(
-#                             img,
-#                             (int(lm[0]), int(lm[1])),
-#                             3,
-#                             (0, 0, 255),
-#                             -1
-#                         )
-
-#                     cv2.imshow(sample.text_labels, img)
-#                     cv2.waitKey(100)
-
-#         if not spatial_features:
-#             continue
-
-#         spatial_features = np.asarray(
-#             spatial_features,
-#             dtype=np.float32
-#         )
-
-#         n = len(spatial_features)
-
-#         # First temporal derivative: velocity
-#         velocity = np.zeros_like(spatial_features)
-
-#         # Second temporal derivative: acceleration
-#         acceleration = np.zeros_like(spatial_features)
-
-#         if n > 1:
-#             dt = np.diff(
-#                 np.asarray(frame_indices, dtype=np.float32)
-#             )
-
-#             velocity[1:] = (
-#                 np.diff(spatial_features, axis=0) /
-#                 dt[:, None]
-#             )
-
-#         if n > 2:
-#             dt_mid = (dt[1:] + dt[:-1]) / 2
-
-#             acceleration[2:] = (
-#                 np.diff(velocity[1:], axis=0) /
-#                 dt_mid[:, None]
-#             )
-
-#         # Combine spatial and temporal features
-#         clip_features = np.concatenate([
-#             #spatial_features,
-#             velocity,
-#             acceleration,
-#         ], axis=1)
-
-#         feat.extend(clip_features)
-#         targets.extend(clip_targets)
-
-#     if draw:
-#         cv2.destroyAllWindows()
+#                 img = cv2.cv.LoadImage(sample.img_rel_path)
+#                 for lm in sample.landmarks:
+#                     cv2.circle(img, (int(lm[0]), int(lm[1])), 3, (0, 0, 255), -1)
+#                 cv2.imshow(sample.text_labels, img)
+#                 cv2.waitKey(100)
 
 #     print("feat count:", len(feat))
-#     print("feature dimension:", feat[0].shape[0] if feat else 0)
+#     return np.asarray(feat, dtype=np.float32), np.asarray(targets, dtype=np.float32)
 
-#     return (
-#         np.asarray(feat, dtype=np.float32),
-#         np.asarray(targets, dtype=np.float32)
-#     )
+def calc_features(data, draw: bool = False, frame_step: int = 8):
+    feat, targets = [], []
+
+    print("clips count:", len(data))
+
+    for clip in data:
+        spatial_features = []
+        clip_targets = []
+        frame_indices = []
+
+        for i, sample in enumerate(clip.data_samples):
+            if i % frame_step != 0:
+                continue
+
+            landmarks = np.asarray(
+                sample.landmarks,
+                dtype=np.float32
+            )
+
+            spatial = extract_spatial_features(landmarks)
+
+            spatial_features.append(spatial)
+            clip_targets.append(sample.labels)
+            frame_indices.append(i)
+
+            if draw:
+                img = cv2.imread(str(sample.img_rel_path))
+
+                if img is not None:
+                    for lm in landmarks:
+                        cv2.circle(
+                            img,
+                            (int(lm[0]), int(lm[1])),
+                            3,
+                            (0, 0, 255),
+                            -1
+                        )
+
+                    cv2.imshow(sample.text_labels, img)
+                    cv2.waitKey(100)
+
+        if not spatial_features:
+            continue
+
+        spatial_features = np.asarray(
+            spatial_features,
+            dtype=np.float32
+        )
+
+        n = len(spatial_features)
+
+        # First temporal derivative: velocity
+        velocity = np.zeros_like(spatial_features)
+
+        # Second temporal derivative: acceleration
+        acceleration = np.zeros_like(spatial_features)
+
+        if n > 1:
+            dt = np.diff(
+                np.asarray(frame_indices, dtype=np.float32)
+            )
+
+            velocity[1:] = (
+                np.diff(spatial_features, axis=0) /
+                dt[:, None]
+            )
+
+        if n > 2:
+            dt_mid = (dt[1:] + dt[:-1]) / 2
+
+            acceleration[2:] = (
+                np.diff(velocity[1:], axis=0) /
+                dt_mid[:, None]
+            )
+
+        # Combine spatial and temporal features
+        clip_features = np.concatenate([
+            #spatial_features,
+            velocity,
+            acceleration,
+        ], axis=1)
+
+        feat.extend(clip_features)
+        targets.extend(clip_targets)
+
+    if draw:
+        cv2.destroyAllWindows()
+
+    print("feat count:", len(feat))
+    print("feature dimension:", feat[0].shape[0] if feat else 0)
+
+    return (
+        np.asarray(feat, dtype=np.float32),
+        np.asarray(targets, dtype=np.float32)
+    )
 
 
 def draw_comparison(pca_points, tsne_points, targets):
@@ -373,6 +373,8 @@ def draw_comparison(pca_points, tsne_points, targets):
 
 def run_tsne(feat, targets, pca_dim=50, tsne_dim=2):
     print("run_tsne")
+    scaler = StandardScaler()
+    feat = scaler.fit_transform(feat)
     pca_result = PCA(n_components=2).fit_transform(feat)
     if pca_dim > 0:
         print("pca")
@@ -395,7 +397,7 @@ def run_tsne(feat, targets, pca_dim=50, tsne_dim=2):
     model = torchTSNE(n_points=feat.shape[0], n_dim=tsne_dim)
     print("wrapper")
     w = Wrapper(model, cuda=True, batchsize=feat.shape[0], epochs=5)
-    for itr in range(20):
+    for itr in range(10):
         w.fit(pij, i, j, offset=itr)
         # Visualize the results
     tsne_result = model.logits.weight.cpu().data.numpy()
