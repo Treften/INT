@@ -17,6 +17,7 @@ from pytorch.common.datasets_parsers.av_parser import AVDBParser
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import precision_score, recall_score
+from sklearn.neural_network import MLPClassifier, MLPRegressor
 from sklearn.decomposition import PCA
 from sklearn.svm import SVC, SVR
 from sklearn.ensemble import ExtraTreesRegressor, RandomForestClassifier, ExtraTreesClassifier
@@ -210,14 +211,14 @@ def classification(
             #         C=1.0, max_iter=3000, class_weight="balanced", random_state=seed
             #     ),
             # ),
-            "Extra Trees": ExtraTreesClassifier(
-                n_estimators=300,
-                min_samples_leaf=2,
-                max_features=0.8,
-                class_weight="balanced",
-                random_state=seed,
-                n_jobs=-1,
-            ),
+            # "Extra Trees": ExtraTreesClassifier(
+            #     n_estimators=300,
+            #     min_samples_leaf=2,
+            #     max_features=0.8,
+            #     class_weight="balanced",
+            #     random_state=seed,
+            #     n_jobs=-1,
+            # ),
             # "Random Forest": RandomForestClassifier(
             #     n_estimators=300,
             #     min_samples_leaf=2,
@@ -225,6 +226,22 @@ def classification(
             #     random_state=seed,
             #     n_jobs=-1,
             # ),
+            "MLP": make_pipeline(
+            StandardScaler(),
+            MLPClassifier(
+                hidden_layer_sizes=(256, 128, 64),
+                activation="relu",
+                solver="adam",
+                alpha=1e-4,
+                batch_size=256,
+                learning_rate_init=1e-3,
+                max_iter=400,
+                early_stopping=True,
+                validation_fraction=0.15,
+                n_iter_no_change=20,
+                random_state=seed,
+            ),
+        ),
         }
 
         results = {}
@@ -325,33 +342,49 @@ def classification(
 
 def regression(X_train, X_test, y_train, y_test, accuracy_fn):
     models = {
-        "Extra Trees": make_pipeline(
-            StandardScaler(),
-            ExtraTreesRegressor(
-                n_estimators=400,
-                min_samples_leaf=2,
-                random_state=42,
-                n_jobs=-1,
-            ),
+        # "Extra Trees": make_pipeline(
+        #     StandardScaler(),
+        #     ExtraTreesRegressor(
+        #         n_estimators=400,
+        #         min_samples_leaf=2,
+        #         random_state=42,
+        #         n_jobs=-1,
+        #     ),
+        # ),
+        # "Random Forest": make_pipeline(
+        #     StandardScaler(),
+        #     RandomForestRegressor(
+        #         n_estimators=400,
+        #         min_samples_leaf=2,
+        #         random_state=42,
+        #         n_jobs=-1,
+        #     ),
+        # ),
+        # "svr": make_pipeline(StandardScaler(), MultiOutputRegressor(SVR(kernel="rbf", C=3, epsilon=0.1))),
+        # "Ridge": make_pipeline(
+        #     StandardScaler(),
+        #     Ridge(alpha=1.0),
+        # ),
+        # "KNN": make_pipeline(
+        #     StandardScaler(),
+        #     KNeighborsRegressor(n_neighbors=15, weights='distance'),
+        # ),
+        "MLP": make_pipeline(
+        StandardScaler(),
+        MLPRegressor(
+            hidden_layer_sizes=(128, 64),
+            activation="relu",
+            solver="adam",
+            alpha=1e-4,
+            batch_size=128,
+            learning_rate_init=1e-3,
+            max_iter=500,
+            early_stopping=True,
+            validation_fraction=0.15,
+            n_iter_no_change=30,
+            random_state=42,
         ),
-        "Random Forest": make_pipeline(
-            StandardScaler(),
-            RandomForestRegressor(
-                n_estimators=400,
-                min_samples_leaf=2,
-                random_state=42,
-                n_jobs=-1,
-            ),
-        ),
-        "svr": make_pipeline(StandardScaler(), MultiOutputRegressor(SVR(kernel="rbf", C=3, epsilon=0.1))),
-        "Ridge": make_pipeline(
-            StandardScaler(),
-            Ridge(alpha=1.0),
-        ),
-        "KNN": make_pipeline(
-            StandardScaler(),
-            KNeighborsRegressor(n_neighbors=15, weights='distance'),
-        ),
+    ),
     }
 
     results = {}
@@ -385,7 +418,23 @@ def regression(X_train, X_test, y_train, y_test, accuracy_fn):
             "avg_rmse": avg_rmse,
             "avg_mae": avg_mae
         }
+    print("\nСравнение моделей регрессии:")
+    print(
+        f"{'Модель':<15} | {'Средний MAE':<12} | "
+        f"{'Средний RMSE':<12} | {'Средний R2':<12}"
+    )
+    print("-" * 60)
 
+    for name, result in sorted(
+        results.items(),
+        key=lambda item: item[1]["avg_rmse"],
+    ):
+        print(
+            f"{name:<15} | "
+            f"{result['avg_mae']:<12.4f} | "
+            f"{result['avg_rmse']:<12.4f} | "
+            f"{result['avg_r2']:<12.4f}"
+        )
     print("\n" + "="*80)
     print("СРАВНЕНИЕ МОДЕЛЕЙ РЕГРЕССИИ")
     print("="*80)
