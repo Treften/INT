@@ -284,7 +284,7 @@ def classification(
                 f"macro-F1={result['macro_f1']:.4f}"
             )
 
-        name = "Extra Trees"
+        name = "MLP"
         model = results[name]["model"]
         y_pred = results[name]["pred"]
 
