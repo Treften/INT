@@ -340,106 +340,262 @@ def classification(
 
     return best_model, best_pred
 
-def regression(X_train, X_test, y_train, y_test, accuracy_fn):
-    models = {
-        # "Extra Trees": make_pipeline(
-        #     StandardScaler(),
-        #     ExtraTreesRegressor(
-        #         n_estimators=400,
-        #         min_samples_leaf=2,
-        #         random_state=42,
-        #         n_jobs=-1,
-        #     ),
-        # ),
-        # "Random Forest": make_pipeline(
-        #     StandardScaler(),
-        #     RandomForestRegressor(
-        #         n_estimators=400,
-        #         min_samples_leaf=2,
-        #         random_state=42,
-        #         n_jobs=-1,
-        #     ),
-        # ),
-        # "svr": make_pipeline(StandardScaler(), MultiOutputRegressor(SVR(kernel="rbf", C=3, epsilon=0.1))),
-        # "Ridge": make_pipeline(
-        #     StandardScaler(),
-        #     Ridge(alpha=1.0),
-        # ),
-        # "KNN": make_pipeline(
-        #     StandardScaler(),
-        #     KNeighborsRegressor(n_neighbors=15, weights='distance'),
-        # ),
-        "MLP": make_pipeline(
-        StandardScaler(),
-        MLPRegressor(
-            hidden_layer_sizes=(128, 64),
-            activation="relu",
-            solver="adam",
-            alpha=1e-4,
-            batch_size=128,
-            learning_rate_init=1e-3,
-            max_iter=500,
-            early_stopping=True,
-            validation_fraction=0.15,
-            n_iter_no_change=30,
-            random_state=42,
-        ),
-    ),
+def regression(
+    X_train, X_test, y_train, y_test,
+    accuracy_fn=None,
+    seeds=(42, 123, 2),
+):
+    model_names = [
+        "Extra Trees",
+        "Random Forest",
+        "SVR",
+        "Ridge",
+        "KNN",
+        "MLP",
+    ]
+
+    emotions = ["Valence", "Arousal"]
+    metric_names = ["MAE", "RMSE", "R2"]
+
+    # История метрик для всех моделей и сидов
+    metrics_history = {
+        name: {
+            emotion: {metric: [] for metric in metric_names}
+            for emotion in emotions
+        }
+        for name in model_names
     }
 
-    results = {}
-    
-    for name, model in models.items():
-        print(f"\nОбучение модели: {name}...")
-        model.fit(X_train, y_train)
-        y_pred = model.predict(X_test)
+    metrics_history_avg = {
+        name: {metric: [] for metric in metric_names}
+        for name in model_names
+    }
 
-        metrics = {}
-        for i, emotion in enumerate(["Valence", "Arousal"]):
-            mae = mean_absolute_error(y_test[:, i], y_pred[:, i])
-            rmse = np.sqrt(mean_squared_error(y_test[:, i], y_pred[:, i]))
-            r2 = r2_score(y_test[:, i], y_pred[:, i])
-            
-            metrics[emotion] = {"MAE": mae, "RMSE": rmse, "R2": r2}
+    results_per_seed = {}
+
+    for seed in seeds:
+        print("\n" + "=" * 25 + f" Seed: {seed} " + "=" * 25)
+
+        models = {
+            # "Extra Trees": make_pipeline(
+            #     StandardScaler(),
+            #     ExtraTreesRegressor(
+            #         n_estimators=400,
+            #         min_samples_leaf=2,
+            #         random_state=seed,
+            #         n_jobs=-1,
+            #     ),
+            # ),
+
+            # "Random Forest": make_pipeline(
+            #     StandardScaler(),
+            #     RandomForestRegressor(
+            #         n_estimators=400,
+            #         min_samples_leaf=2,
+            #         random_state=seed,
+            #         n_jobs=-1,
+            #     ),
+            # ),
+
+            # "SVR": make_pipeline(
+            #     StandardScaler(),
+            #     MultiOutputRegressor(
+            #         SVR(
+            #             kernel="rbf",
+            #             C=3,
+            #             epsilon=0.1,
+            #         )
+            #     ),
+            # ),
+
+            # "Ridge": make_pipeline(
+            #     StandardScaler(),
+            #     Ridge(alpha=1.0),
+            # ),
+
+            # "KNN": make_pipeline(
+            #     StandardScaler(),
+            #     KNeighborsRegressor(
+            #         n_neighbors=15,
+            #         weights="distance",
+            #     ),
+            # ),
+
+            "MLP": make_pipeline(
+                StandardScaler(),
+                MLPRegressor(
+                    hidden_layer_sizes=(128, 64),
+                    activation="relu",
+                    solver="adam",
+                    alpha=1e-4,
+                    batch_size=128,
+                    learning_rate_init=1e-3,
+                    max_iter=500,
+                    early_stopping=True,
+                    validation_fraction=0.15,
+                    n_iter_no_change=30,
+                    random_state=seed,
+                ),
+            ),
+        }
+
+        results = {}
+
+        for name, model in models.items():
+            print(f"\nОбучение модели: {name}...")
+
+            model.fit(X_train, y_train)
+            y_pred = model.predict(X_test)
+
+            metrics = {}
+
+            for i, emotion in enumerate(emotions):
+                mae = mean_absolute_error(
+                    y_test[:, i], y_pred[:, i]
+                )
+
+                rmse = np.sqrt(
+                    mean_squared_error(
+                        y_test[:, i], y_pred[:, i]
+                    )
+                )
+
+                r2 = r2_score(
+                    y_test[:, i], y_pred[:, i]
+                )
+
+                metrics[emotion] = {
+                    "MAE": mae,
+                    "RMSE": rmse,
+                    "R2": r2,
+                }
+
+                # Сохраняем метрики для последующего усреднения
+                for metric in metric_names:
+                    metrics_history[name][emotion][metric].append(
+                        metrics[emotion][metric]
+                    )
+
+                print(
+                    f"  {emotion}: "
+                    f"MAE={mae:.4f}, "
+                    f"RMSE={rmse:.4f}, "
+                    f"R2={r2:.4f}"
+                )
+
+            avg_metrics = {
+                metric: np.mean([
+                    metrics[emotion][metric]
+                    for emotion in emotions
+                ])
+                for metric in metric_names
+            }
+
+            for metric in metric_names:
+                metrics_history_avg[name][metric].append(
+                    avg_metrics[metric]
+                )
+
+            results[name] = {
+                "model": model,
+                "pred": y_pred,
+                "metrics": metrics,
+                "avg_metrics": avg_metrics,
+            }
+
+        results_per_seed[seed] = results
+
+    # Средние значения и стандартные отклонения
+    summary = {}
+
+    print("\n" + "=" * 90)
+    print("СРЕДНИЕ РЕЗУЛЬТАТЫ ПО ВСЕМ СИДАМ")
+    print("=" * 90)
+
+    for name in model_names:
+        summary[name] = {}
+
+        print(f"\n{name}:")
+
+        for emotion in emotions:
+            summary[name][emotion] = {}
+
+            print(f"  {emotion}:")
+
+            for metric in metric_names:
+                values = np.asarray(
+                    metrics_history[name][emotion][metric]
+                )
+
+                mean = np.mean(values)
+                std = np.std(values, ddof=1) if len(values) > 1 else 0.0
+
+                summary[name][emotion][metric] = {
+                    "mean": mean,
+                    "std": std,
+                }
+
+                print(
+                    f"    {metric}: "
+                    f"{mean:.4f} ± {std:.4f}"
+                )
+
+        # Средние показатели Valence и Arousal
+        summary[name]["Average"] = {}
+
+        print("  Average:")
+
+        for metric in metric_names:
+            values = np.asarray(metrics_history_avg[name][metric])
+
+            mean = np.mean(values)
+            std = np.std(values, ddof=1) if len(values) > 1 else 0.0
+
+            summary[name]["Average"][metric] = {
+                "mean": mean,
+                "std": std,
+            }
+
             print(
-                f"  {emotion}: MAE={mae:.4f}, "
-                f"RMSE={rmse:.4f}, R2={r2:.4f}"
+                f"    {metric}: "
+                f"{mean:.4f} ± {std:.4f}"
             )
 
-        avg_r2 = np.mean([metrics["Valence"]["R2"], metrics["Arousal"]["R2"]])
-        avg_rmse = np.mean([metrics["Valence"]["RMSE"], metrics["Arousal"]["RMSE"]])
-        avg_mae = np.mean([metrics["Valence"]["MAE"], metrics["Arousal"]["MAE"]])
+    # Итоговая таблица сравнения
+    print("\n" + "=" * 115)
+    print("СРАВНЕНИЕ МОДЕЛЕЙ РЕГРЕССИИ")
+    print("=" * 115)
 
-        results[name] = {
-            "model": model,
-            "pred": y_pred,
-            "metrics": metrics,
-            "avg_r2": avg_r2,
-            "avg_rmse": avg_rmse,
-            "avg_mae": avg_mae
-        }
-    print("\nСравнение моделей регрессии:")
     print(
-        f"{'Модель':<15} | {'Средний MAE':<12} | "
-        f"{'Средний RMSE':<12} | {'Средний R2':<12}"
+        f"{'Модель':<15} | "
+        f"{'Avg MAE':<19} | "
+        f"{'Avg RMSE':<19} | "
+        f"{'Avg R2':<19} | "
+        f"{'Val R2':<19} | "
+        f"{'Aro R2':<19}"
     )
-    print("-" * 60)
+
+    print("-" * 115)
 
     for name, result in sorted(
-        results.items(),
-        key=lambda item: item[1]["avg_rmse"],
+        summary.items(),
+        key=lambda item: item[1]["Average"]["RMSE"]["mean"],
     ):
+        avg = result["Average"]
+
+        val_r2 = result["Valence"]["R2"]
+        aro_r2 = result["Arousal"]["R2"]
+
         print(
             f"{name:<15} | "
-            f"{result['avg_mae']:<12.4f} | "
-            f"{result['avg_rmse']:<12.4f} | "
-            f"{result['avg_r2']:<12.4f}"
+            f"{avg['MAE']['mean']:.4f} ± {avg['MAE']['std']:.4f} | "
+            f"{avg['RMSE']['mean']:.4f} ± {avg['RMSE']['std']:.4f} | "
+            f"{avg['R2']['mean']:.4f} ± {avg['R2']['std']:.4f} | "
+            f"{val_r2['mean']:.4f} ± {val_r2['std']:.4f} | "
+            f"{aro_r2['mean']:.4f} ± {aro_r2['std']:.4f}"
         )
-    print("\n" + "="*80)
-    print("СРАВНЕНИЕ МОДЕЛЕЙ РЕГРЕССИИ")
-    print("="*80)
-    print(f"{'Модель':<15} | {'Ср. R2':<10} | {'Ср. RMSE':<10} | {'Ср. MAE':<10} | {'Val R2':<10} | {'Aro R2':<10}")
-    print("-" * 80)
+
+    return results_per_seed, summary
 
 if __name__ == "__main__":
     experiment_name = "exp_1"
@@ -478,4 +634,4 @@ if __name__ == "__main__":
 
     # run classifiers
     #classification( train_feat, test_feat, train_targets, test_targets, accuracy_fn=accuracy_fn, pca_dim=0)
-    regression(train_clip_feat, test_clip_feat, train_va_targets, test_va_targets,accuracy_fn=accuracy_va)
+    regression(train_clip_feat, test_clip_feat, train_va_targets, test_va_targets, accuracy_fn=accuracy_va)
