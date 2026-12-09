@@ -383,7 +383,7 @@ def run_tsne(feat, targets, pca_dim=50, tsne_dim=2):
     distances2 = pairwise_distances(feat, metric="euclidean", squared=True)
     # This return a n x (n-1) prob array
     print("pij")
-    pij = manifold._t_sne._joint_probabilities(distances2, 15, False)
+    pij = manifold._t_sne._joint_probabilities(distances2, 50, False)
     # Convert to n x n prob array
     pij = squareform(pij)
 
