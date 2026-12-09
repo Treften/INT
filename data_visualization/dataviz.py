@@ -373,8 +373,8 @@ def draw_comparison(pca_points, tsne_points, targets):
 
 def run_tsne(feat, targets, pca_dim=50, tsne_dim=2):
     print("run_tsne")
-    scaler = StandardScaler()
-    feat = scaler.fit_transform(feat)
+    #scaler = StandardScaler()
+    #feat = scaler.fit_transform(feat)
     pca_result = PCA(n_components=2).fit_transform(feat)
     if pca_dim > 0:
         print("pca")
@@ -383,7 +383,7 @@ def run_tsne(feat, targets, pca_dim=50, tsne_dim=2):
     distances2 = pairwise_distances(feat, metric="euclidean", squared=True)
     # This return a n x (n-1) prob array
     print("pij")
-    pij = manifold._t_sne._joint_probabilities(distances2, 30, False)
+    pij = manifold._t_sne._joint_probabilities(distances2, 15, False)
     # Convert to n x n prob array
     pij = squareform(pij)
 
@@ -397,7 +397,7 @@ def run_tsne(feat, targets, pca_dim=50, tsne_dim=2):
     model = torchTSNE(n_points=feat.shape[0], n_dim=tsne_dim)
     print("wrapper")
     w = Wrapper(model, cuda=True, batchsize=feat.shape[0], epochs=5)
-    for itr in range(10):
+    for itr in range(15):
         w.fit(pij, i, j, offset=itr)
         # Visualize the results
     tsne_result = model.logits.weight.cpu().data.numpy()
