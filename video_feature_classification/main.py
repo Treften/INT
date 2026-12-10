@@ -682,65 +682,71 @@ def regression(
 
             model.fit(X_train, y_train)
             y_pred = model.predict(X_test)
+
             plot_actual_vs_predicted(
                 y_test,
                 y_pred,
                 seed=seed,
                 model_name=name,
             )
+
             metrics = {}
 
-        for i, emotion in enumerate(emotions):
-            metrics[emotion] = regression_metrics(
-                y_test[:, i],
-                y_pred[:, i],
-            )
+            for i, emotion in enumerate(emotions):
+                metrics[emotion] = regression_metrics(
+                    y_test[:, i],
+                    y_pred[:, i],
+                )
+
+                for metric in metric_names:
+                    metrics_history[name][emotion][metric].append(
+                        metrics[emotion][metric]
+                    )
+
+                print(
+                    f"  {emotion}: "
+                    f"MAE={metrics[emotion]['MAE']:.4f}, "
+                    f"RMSE={metrics[emotion]['RMSE']:.4f}, "
+                    f"R2={metrics[emotion]['R2']:.4f}, "
+                    f"CCC={metrics[emotion]['CCC']:.4f}, "
+                    f"Pearson={metrics[emotion]['Pearson']:.4f}, "
+                    f"Spearman={metrics[emotion]['Spearman']:.4f}, "
+                    f"Bias={metrics[emotion]['Bias']:.4f}"
+                )
+
+            avg_metrics = {
+                metric: np.mean([
+                    metrics[emotion][metric]
+                    for emotion in emotions
+                ])
+                for metric in metric_names
+            }
+
+            if accuracy_fn is not None:
+                accuracy_metrics = accuracy_fn.by_clips(
+                    y_test,
+                    y_pred,
+                )
+
+                for emotion in emotions:
+                    accuracy_history[name][emotion].append(
+                        accuracy_metrics[emotion]["accuracy"]
+                    )
+            else:
+                accuracy_metrics = None
 
             for metric in metric_names:
-                metrics_history[name][emotion][metric].append(
-                    metrics[emotion][metric]
+                metrics_history_avg[name][metric].append(
+                    avg_metrics[metric]
                 )
 
-            print(
-                f"  {emotion}: "
-                f"MAE={metrics[emotion]['MAE']:.4f}, "
-                f"RMSE={metrics[emotion]['RMSE']:.4f}, "
-                f"R2={metrics[emotion]['R2']:.4f}, "
-                f"CCC={metrics[emotion]['CCC']:.4f}, "
-                f"Pearson={metrics[emotion]['Pearson']:.4f}, "
-                f"Spearman={metrics[emotion]['Spearman']:.4f}, "
-                f"Bias={metrics[emotion]['Bias']:.4f}"
-            )
-
-        avg_metrics = {
-            metric: np.mean([
-                metrics[emotion][metric]
-                for emotion in emotions
-            ])
-        for metric in metric_names
-    }
-        if accuracy_fn is not None:
-            accuracy_metrics = accuracy_fn.by_clips(y_test, y_pred)
-
-            for emotion in emotions:
-                accuracy_history[name][emotion].append(
-                    accuracy_metrics[emotion]["accuracy"]
-                )
-        else:
-            accuracy_metrics = None
-
-        for metric in metric_names:
-            metrics_history_avg[name][metric].append(
-                avg_metrics[metric]
-            )
-
-        results[name] = {
-            "model": model,
-            "pred": y_pred,
-            "metrics": metrics,
-            "avg_metrics": avg_metrics,
-            "accuracy": accuracy_metrics,
-        }
+            results[name] = {
+                "model": model,
+                "pred": y_pred,
+                "metrics": metrics,
+                "avg_metrics": avg_metrics,
+                "accuracy": accuracy_metrics,
+            }
 
         results_per_seed[seed] = results
 
