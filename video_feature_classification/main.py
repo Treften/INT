@@ -298,7 +298,7 @@ def classification(
                 hidden_layer_sizes=(128, 64),
                 activation="relu",
                 solver="adam",
-                alpha=1e-3,
+                alpha=1e-4,
                 batch_size=256,
                 learning_rate_init=1e-3,
                 max_iter=400,
@@ -483,16 +483,16 @@ def regression(
             "MLP": make_pipeline(
                 StandardScaler(),
                 MLPRegressor(
-                    hidden_layer_sizes=(256, 128),
+                    hidden_layer_sizes=(128, 64),
                     activation="relu",
                     solver="adam",
                     alpha=1e-4,
-                    batch_size=128,
+                    batch_size=256,
                     learning_rate_init=1e-3,
-                    max_iter=500,
+                    max_iter=400,
                     early_stopping=True,
                     validation_fraction=0.15,
-                    n_iter_no_change=30,
+                    n_iter_no_change=20,
                     random_state=seed,
                 ),
             ),
@@ -748,5 +748,5 @@ if __name__ == "__main__":
             )
 
     # run classifiers
-    classification( train_feat, test_feat, train_targets, test_targets, accuracy_fn=accuracy_fn, pca_dim=0)
-    #regression(train_clip_feat, test_clip_feat, train_va_targets, test_va_targets, accuracy_fn=accuracy_va)
+    #classification( train_feat, test_feat, train_targets, test_targets, accuracy_fn=accuracy_fn, pca_dim=0)
+    regression(train_clip_feat, test_clip_feat, train_va_targets, test_va_targets, accuracy_fn=accuracy_va)
