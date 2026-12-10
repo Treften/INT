@@ -27,6 +27,15 @@ from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import accuracy_score, f1_score, classification_report
+def set_seed(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+
+    import torch
+    torch.manual_seed(seed)
+
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
 
 def get_data(dataset_root, file_list, max_num_clips=0, max_num_samples=50):
     dataset_parser = AVDBParser(
@@ -703,6 +712,7 @@ def regression(
     return results_per_seed, summary
 
 if __name__ == "__main__":
+    set_seed(42)
     experiment_name = "exp_1"
     max_num_clips = 0  # загружайте только часть данных для отладки кода
     use_dump = False  # используйте dump для быстрой загрузки рассчитанных фич из файла
