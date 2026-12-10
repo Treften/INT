@@ -561,7 +561,25 @@ def regression(
     "MedAE",
     "EVS",
 ]
-    
+    print("Train targets:")
+    for i, emotion in enumerate(emotions):
+        print(
+            emotion,
+            "min:", y_train[:, i].min(),
+            "max:", y_train[:, i].max(),
+            "mean:", y_train[:, i].mean(),
+            "std:", y_train[:, i].std(),
+        )
+
+    print("\nTest targets:")
+    for i, emotion in enumerate(emotions):
+        print(
+            emotion,
+            "min:", y_test[:, i].min(),
+            "max:", y_test[:, i].max(),
+            "mean:", y_test[:, i].mean(),
+            "std:", y_test[:, i].std(),
+        )
 
     for seed in seeds:
         print("\n" + "=" * 25 + f" Seed: {seed} " + "=" * 25)
@@ -614,7 +632,7 @@ def regression(
             "MLP": make_pipeline(
                 StandardScaler(),
                 MLPRegressor(
-                    hidden_layer_sizes=(128, 64),
+                    hidden_layer_sizes=(256, 128),
                     activation="relu",
                     solver="adam",
                     alpha=1e-4,
