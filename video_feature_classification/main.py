@@ -183,6 +183,63 @@ def calc_features(data):
         np.asarray(clip_va_targets, dtype=np.float32),
     )
 
+def make_classification_table(results_per_seed, seeds, level):
+    metric_names = [
+        "accuracy",
+        "macro_precision",
+        "macro_recall",
+        "macro_f1",
+        "weighted_precision",
+        "weighted_recall",
+        "weighted_f1",
+    ]
+
+    metric_labels = {
+        "accuracy": "Accuracy",
+        "macro_precision": "Macro Precision",
+        "macro_recall": "Macro Recall",
+        "macro_f1": "Macro F1",
+        "weighted_precision": "Weighted Precision",
+        "weighted_recall": "Weighted Recall",
+        "weighted_f1": "Weighted F1",
+    }
+
+    rows = []
+
+    model_names = list(results_per_seed[seeds[0]].keys())
+
+    for model_name in model_names:
+        for metric in metric_names:
+
+            values = []
+
+            row = {
+                "Model": model_name,
+                "Metric": metric_labels[metric],
+            }
+
+            for i, seed in enumerate(seeds):
+                metrics = results_per_seed[seed][model_name][level]
+
+                if metrics is None:
+                    continue
+
+                value = metrics[metric]
+                values.append(value)
+
+                row[f"Seed {seed}"] = value
+
+            if not values:
+                continue
+
+            row["Mean"] = np.mean(values)
+            row["Std"] = np.std(values, ddof=1) if len(values) > 1 else 0.0
+
+            rows.append(row)
+
+    import pandas as pd
+
+    return pd.DataFrame(rows)
 
 def classification(
     X_train, X_test, y_train, y_test,
@@ -249,19 +306,44 @@ def classification(
             model.fit(X_train, y_train)
             pred = model.predict(X_test)
 
+            if accuracy_fn is not None:
+                frame_metrics = accuracy_fn.by_frames(pred)
+                clip_metrics = accuracy_fn.by_clips(pred)
+            else:
+                frame_metrics = {
+                    "accuracy": accuracy_score(y_test, pred),
+                    "macro_precision": precision_score(
+                        y_test, pred, average="macro", zero_division=0
+                    ),
+                    "macro_recall": recall_score(
+                        y_test, pred, average="macro", zero_division=0
+                    ),
+                    "macro_f1": f1_score(
+                        y_test, pred, average="macro", zero_division=0
+                    ),
+                    "weighted_precision": precision_score(
+                        y_test, pred, average="weighted", zero_division=0
+                    ),
+                    "weighted_recall": recall_score(
+                        y_test, pred, average="weighted", zero_division=0
+                    ),
+                    "weighted_f1": f1_score(
+                        y_test, pred, average="weighted", zero_division=0
+                    ),
+                }
+                clip_metrics = None
+
             results[name] = {
                 "model": model,
                 "pred": pred,
-                "accuracy": accuracy_score(y_test, pred),
-                "precision": precision_score(
-                    y_test, pred, average="macro", zero_division=0
-                ),
-                "recall": recall_score(
-                    y_test, pred, average="macro", zero_division=0
-                ),
-                "macro_f1": f1_score(
-                    y_test, pred, average="macro", zero_division=0
-                ),
+                "frame_metrics": frame_metrics,
+                "clip_metrics": clip_metrics,
+
+                # Оставляем привычные поля для совместимости
+                "accuracy": frame_metrics["accuracy"],
+                "precision": frame_metrics["macro_precision"],
+                "recall": frame_metrics["macro_recall"],
+                "macro_f1": frame_metrics["macro_f1"],
             }
 
             print(
@@ -288,56 +370,40 @@ def classification(
         model = results[name]["model"]
         y_pred = results[name]["pred"]
 
-        print(f"\nClassification report: {name}")
-        print(classification_report(
-            y_test, y_pred, zero_division=0
-        ))
+        # print(f"\nClassification report: {name}")
+        # print(classification_report(
+        #     y_test, y_pred, zero_division=0
+        # ))
 
-        if accuracy_fn is not None:
-            accuracy_fn.by_frames(y_pred)
-            accuracy_fn.by_clips(y_pred)
+        # if accuracy_fn is not None:
+        #     accuracy_fn.by_frames(y_pred)
+        #     accuracy_fn.by_clips(y_pred)
 
         results_per_seed[seed] = results
         best_model = model
         best_pred = y_pred
 
 
-    print("\n" + "="*20 + " Средние значения " + "="*20)
-    avg_metrics = {}
-    
-    for name in models.keys():
-        accs = [results_per_seed[s][name]["accuracy"] for s in seeds]
-        precs = [results_per_seed[s][name]["precision"] for s in seeds]
-        recs = [results_per_seed[s][name]["recall"] for s in seeds]
-        f1s = [results_per_seed[s][name]["macro_f1"] for s in seeds]
-        
-        avg_metrics[name] = {
-            "accuracy": sum(accs) / len(seeds),
-            "precision": sum(precs) / len(seeds),
-            "recall": sum(recs) / len(seeds),
-            "macro_f1": sum(f1s) / len(seeds),
-        }
-        
-        print(
-            f"{name:22s} "
-            f"accuracy={avg_metrics[name]['accuracy']:.4f}, "
-            f"precision={avg_metrics[name]['precision']:.4f}, "
-            f"recall={avg_metrics[name]['recall']:.4f}, "
-            f"macro-F1={avg_metrics[name]['macro_f1']:.4f}"
-        )
+    frame_table = make_classification_table(
+        results_per_seed,
+        seeds,
+        level="frame_metrics",
+    )
 
-    print("\nСравнение средних моделей:")
-    for name, result in sorted(
-        avg_metrics.items(),
-        key=lambda item: item[1]["macro_f1"],
-        reverse=True,
-    ):
-        print(
-            f"{name:22s} "
-            f"accuracy={result['accuracy']:.4f} "
-            f"macro-F1={result['macro_f1']:.4f}"
-        )
+    clip_table = make_classification_table(
+        results_per_seed,
+        seeds,
+        level="clip_metrics",
+    )
 
+    print("\nСредние результаты классификации по кадрам:")
+    print(frame_table.round(4).to_string(index=False))
+
+    print("\nСредние результаты классификации по видео:")
+    print(clip_table.round(4).to_string(index=False))
+
+    frame_table.to_csv("classification_frames_metrics.csv", index=False)
+    clip_table.to_csv("classification_clips_metrics.csv", index=False)
     return best_model, best_pred
 
 def regression(
@@ -345,33 +411,17 @@ def regression(
     accuracy_fn=None,
     seeds=(42, 123, 2),
 ):
-    model_names = [
-        "Extra Trees",
-        "Random Forest",
-        "SVR",
-        "Ridge",
-        "KNN",
-        "MLP",
-    ]
+    model_names = None
+
+    metrics_history = {}
+    metrics_history_avg = {}
+    accuracy_history = {}
+
+    results_per_seed = {}
 
     emotions = ["Valence", "Arousal"]
     metric_names = ["MAE", "RMSE", "R2"]
-
-    # История метрик для всех моделей и сидов
-    metrics_history = {
-        name: {
-            emotion: {metric: [] for metric in metric_names}
-            for emotion in emotions
-        }
-        for name in model_names
-    }
-
-    metrics_history_avg = {
-        name: {metric: [] for metric in metric_names}
-        for name in model_names
-    }
-
-    results_per_seed = {}
+    
 
     for seed in seeds:
         print("\n" + "=" * 25 + f" Seed: {seed} " + "=" * 25)
@@ -439,6 +489,30 @@ def regression(
             ),
         }
 
+        if model_names is None:
+            model_names = list(models.keys())
+
+            metrics_history = {
+                name: {
+                    emotion: {metric: [] for metric in metric_names}
+                    for emotion in emotions
+                }
+                for name in model_names
+            }
+
+            metrics_history_avg = {
+                name: {metric: [] for metric in metric_names}
+                for name in model_names
+            }
+
+            accuracy_history = {
+                name: {
+                    emotion: []
+                    for emotion in emotions
+                }
+                for name in model_names
+            }
+    
         results = {}
 
         for name, model in models.items():
@@ -490,7 +564,17 @@ def regression(
                 ])
                 for metric in metric_names
             }
+            if accuracy_fn is not None:
+                accuracy_metrics = accuracy_fn.by_clips(y_test, y_pred)
 
+                for emotion in emotions:
+                    accuracy_history[name][emotion].append(
+                        accuracy_metrics[emotion]["accuracy"]
+                    )
+            else:
+                accuracy_metrics = None
+
+            # Усреднённые показатели Valence и Arousal
             for metric in metric_names:
                 metrics_history_avg[name][metric].append(
                     avg_metrics[metric]
@@ -501,6 +585,7 @@ def regression(
                 "pred": y_pred,
                 "metrics": metrics,
                 "avg_metrics": avg_metrics,
+                "accuracy": accuracy_metrics,
             }
 
         results_per_seed[seed] = results
@@ -538,6 +623,26 @@ def regression(
                 print(
                     f"    {metric}: "
                     f"{mean:.4f} ± {std:.4f}"
+                )
+            if accuracy_fn is not None:
+                acc_values = np.asarray(
+                    accuracy_history[name][emotion]
+                )
+
+                acc_mean = np.mean(acc_values)
+                acc_std = (
+                    np.std(acc_values, ddof=1)
+                    if len(acc_values) > 1 else 0.0
+                )
+
+                summary[name][emotion]["Accuracy"] = {
+                    "mean": acc_mean,
+                    "std": acc_std,
+                }
+
+                print(
+                    f"    Accuracy (threshold={accuracy_fn.threshold}): "
+                    f"{acc_mean:.3f}% ± {acc_std:.3f}"
                 )
 
         # Средние показатели Valence и Arousal
