@@ -134,14 +134,14 @@ def calc_features(data):
                 perimeter = cv2.arcLength(hull, True)
 
                 base = np.concatenate([
-                    p.flatten(),
-                    distances,
-                    np.asarray([
-                        area,
-                        perimeter,
-                        area / (perimeter ** 2 + 1e-8),
-                    ], dtype=np.float32),
-                     #geometry_features(p),
+                    # p.flatten(),
+                    # distances,
+                    # np.asarray([
+                    #     area,
+                    #     perimeter,
+                    #     area / (perimeter ** 2 + 1e-8),
+                    # ], dtype=np.float32),
+                     geometry_features(p),
                 ])
 
                 delta = (
