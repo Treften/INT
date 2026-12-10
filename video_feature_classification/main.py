@@ -301,7 +301,7 @@ def classification(
                 alpha=1e-4,
                 batch_size=256,
                 learning_rate_init=1e-3,
-                max_iter=200,
+                max_iter=800,
                 early_stopping=True,
                 validation_fraction=0.15,
                 n_iter_no_change=20,
