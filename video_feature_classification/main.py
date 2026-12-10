@@ -690,35 +690,35 @@ def regression(
                 f"Bias={metrics[emotion]['Bias']:.4f}"
             )
 
-            avg_metrics = {
-                metric: np.mean([
-                    metrics[emotion][metric]
-                    for emotion in emotions
-                ])
-                for metric in metric_names
-            }
-            if accuracy_fn is not None:
-                accuracy_metrics = accuracy_fn.by_clips(y_test, y_pred)
+        avg_metrics = {
+            metric: np.mean([
+                metrics[emotion][metric]
+                for emotion in emotions
+            ])
+        for metric in metric_names
+    }
+        if accuracy_fn is not None:
+            accuracy_metrics = accuracy_fn.by_clips(y_test, y_pred)
 
-                for emotion in emotions:
-                    accuracy_history[name][emotion].append(
-                        accuracy_metrics[emotion]["accuracy"]
-                    )
-            else:
-                accuracy_metrics = None
-
-            for metric in metric_names:
-                metrics_history_avg[name][metric].append(
-                    avg_metrics[metric]
+            for emotion in emotions:
+                accuracy_history[name][emotion].append(
+                    accuracy_metrics[emotion]["accuracy"]
                 )
+        else:
+            accuracy_metrics = None
 
-            results[name] = {
-                "model": model,
-                "pred": y_pred,
-                "metrics": metrics,
-                "avg_metrics": avg_metrics,
-                "accuracy": accuracy_metrics,
-            }
+        for metric in metric_names:
+            metrics_history_avg[name][metric].append(
+                avg_metrics[metric]
+            )
+
+        results[name] = {
+            "model": model,
+            "pred": y_pred,
+            "metrics": metrics,
+            "avg_metrics": avg_metrics,
+            "accuracy": accuracy_metrics,
+        }
 
         results_per_seed[seed] = results
 
