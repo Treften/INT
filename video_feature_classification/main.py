@@ -286,7 +286,7 @@ def classification(
             "MLP": make_pipeline(
             StandardScaler(),
             MLPClassifier(
-                hidden_layer_sizes=(256, 128),
+                hidden_layer_sizes=(64, 32),
                 activation="relu",
                 solver="adam",
                 alpha=1e-4,
