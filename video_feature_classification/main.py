@@ -15,6 +15,7 @@ from tqdm import tqdm
 from scipy.stats import pearsonr, spearmanr
 from sklearn.metrics import median_absolute_error, explained_variance_score
 from pytorch.common.datasets_parsers.av_parser import AVDBParser
+from sklearn.compose import TransformedTargetRegressor
 
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -585,36 +586,36 @@ def regression(
         print("\n" + "=" * 25 + f" Seed: {seed} " + "=" * 25)
 
         models = {
-            # "Extra Trees": make_pipeline(
-            #     StandardScaler(),
-            #     ExtraTreesRegressor(
-            #         n_estimators=400,
-            #         min_samples_leaf=2,
-            #         random_state=seed,
-            #         n_jobs=-1,
-            #     ),
-            # ),
+            "Extra Trees": make_pipeline(
+                StandardScaler(),
+                ExtraTreesRegressor(
+                    n_estimators=400,
+                    min_samples_leaf=2,
+                    random_state=seed,
+                    n_jobs=-1,
+                ),
+            ),
 
-            # "Random Forest": make_pipeline(
-            #     StandardScaler(),
-            #     RandomForestRegressor(
-            #         n_estimators=400,
-            #         min_samples_leaf=2,
-            #         random_state=seed,
-            #         n_jobs=-1,
-            #     ),
-            # ),
+            "Random Forest": make_pipeline(
+                StandardScaler(),
+                RandomForestRegressor(
+                    n_estimators=400,
+                    min_samples_leaf=2,
+                    random_state=seed,
+                    n_jobs=-1,
+                ),
+            ),
 
-            # "SVR": make_pipeline(
-            #     StandardScaler(),
-            #     MultiOutputRegressor(
-            #         SVR(
-            #             kernel="rbf",
-            #             C=3,
-            #             epsilon=0.1,
-            #         )
-            #     ),
-            # ),
+            "SVR": make_pipeline(
+                StandardScaler(),
+                MultiOutputRegressor(
+                    SVR(
+                        kernel="rbf",
+                        C=3,
+                        epsilon=0.1,
+                    )
+                ),
+            ),
 
             # "Ridge": make_pipeline(
             #     StandardScaler(),
@@ -629,21 +630,24 @@ def regression(
             #     ),
             # ),
 
-            "MLP": make_pipeline(
-                StandardScaler(),
-                MLPRegressor(
-                    hidden_layer_sizes=(256, 128),
-                    activation="relu",
-                    solver="adam",
-                    alpha=1e-4,
-                    batch_size=256,
-                    learning_rate_init=1e-3,
-                    max_iter=400,
-                    early_stopping=True,
-                    validation_fraction=0.15,
-                    n_iter_no_change=20,
-                    random_state=seed,
+            "MLP": TransformedTargetRegressor(
+                regressor=make_pipeline(
+                    StandardScaler(),
+                    MLPRegressor(
+                        hidden_layer_sizes=(64, 32),
+                        activation="relu",
+                        solver="adam",
+                        alpha=1e-2,
+                        batch_size=32,
+                        learning_rate_init=3e-4,
+                        max_iter=1000,
+                        early_stopping=True,
+                        validation_fraction=0.2,
+                        n_iter_no_change=30,
+                        random_state=seed,
+                    ),
                 ),
+                transformer=StandardScaler(),
             ),
         }
 
