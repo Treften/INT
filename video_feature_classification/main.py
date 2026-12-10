@@ -155,8 +155,8 @@ def calc_features(data):
                     np.abs(delta).mean(axis=0),
                 ])
                 #feature = temporal
-                #feature = base
-                feature = np.concatenate([base, temporal])
+                feature = base
+                #feature = np.concatenate([base, temporal])
 
                 if not np.isfinite(feature).all():
                     rm_list.append(sample)
