@@ -7,11 +7,13 @@ import pickle
 import random
 
 from pathlib import Path
-
+import matplotlib.pyplot as plt
 from accuracy import Accuracy, AccuracyRegression
 import cv2
 import numpy as np
 from tqdm import tqdm
+from scipy.stats import pearsonr, spearmanr
+from sklearn.metrics import median_absolute_error, explained_variance_score
 from pytorch.common.datasets_parsers.av_parser import AVDBParser
 
 from sklearn.pipeline import make_pipeline
@@ -348,7 +350,6 @@ def classification(
                 "frame_metrics": frame_metrics,
                 "clip_metrics": clip_metrics,
 
-                # Оставляем привычные поля для совместимости
                 "accuracy": frame_metrics["accuracy"],
                 "precision": frame_metrics["macro_precision"],
                 "recall": frame_metrics["macro_recall"],
@@ -415,6 +416,126 @@ def classification(
     clip_table.to_csv("classification_clips_metrics.csv", index=False)
     return best_model, best_pred
 
+
+
+def regression_metrics(y_true, y_pred):
+    y_true = np.asarray(y_true).ravel()
+    y_pred = np.asarray(y_pred).ravel()
+
+    mae = mean_absolute_error(y_true, y_pred)
+    rmse = np.sqrt(mean_squared_error(y_true, y_pred))
+    r2 = r2_score(y_true, y_pred)
+
+    mean_true = np.mean(y_true)
+    mean_pred = np.mean(y_pred)
+
+    var_true = np.mean((y_true - mean_true) ** 2)
+    var_pred = np.mean((y_pred - mean_pred) ** 2)
+
+    covariance = np.mean(
+        (y_true - mean_true) * (y_pred - mean_pred)
+    )
+
+    ccc = (
+        2 * covariance /
+        (var_true + var_pred + (mean_true - mean_pred) ** 2 + 1e-12)
+    )
+
+    pearson = (
+        pearsonr(y_true, y_pred)[0]
+        if np.std(y_true) > 1e-12 and np.std(y_pred) > 1e-12
+        else 0.0
+    )
+
+    spearman = spearmanr(y_true, y_pred)[0]
+
+    if not np.isfinite(spearman):
+        spearman = 0.0
+
+    bias = np.mean(y_pred - y_true)
+
+    medae = median_absolute_error(y_true, y_pred)
+    evs = explained_variance_score(y_true, y_pred)
+
+    return {
+        "MAE": mae,
+        "RMSE": rmse,
+        "R2": r2,
+        "CCC": ccc,
+        "Pearson": pearson,
+        "Spearman": spearman,
+        "Bias": bias,
+        "MedAE": medae,
+        "EVS": evs,
+    }
+def plot_actual_vs_predicted(
+    y_true,
+    y_pred,
+    seed,
+    model_name,
+    save_dir="regression_plots",
+):
+    emotions = ["Valence", "Arousal"]
+
+    Path(save_dir).mkdir(parents=True, exist_ok=True)
+
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5))
+
+    for i, emotion in enumerate(emotions):
+        ax = axes[i]
+
+        true = y_true[:, i]
+        pred = y_pred[:, i]
+
+        # Диапазон для диагонали идеального предсказания
+        min_val = min(true.min(), pred.min())
+        max_val = max(true.max(), pred.max())
+
+        # Scatter plot
+        ax.scatter(
+            true,
+            pred,
+            alpha=0.6,
+            s=25,
+            edgecolors="none",
+        )
+
+        # Линия идеального предсказания
+        ax.plot(
+            [min_val, max_val],
+            [min_val, max_val],
+            linestyle="--",
+            label="Perfect prediction",
+        )
+
+        ax.set_xlabel("Actual values")
+        ax.set_ylabel("Predicted values")
+        ax.set_title(emotion)
+
+        ax.set_xlim(min_val, max_val)
+        ax.set_ylim(min_val, max_val)
+        ax.set_aspect("equal", adjustable="box")
+
+        ax.grid(alpha=0.3)
+        ax.legend()
+
+    fig.suptitle(
+        f"Actual vs Predicted: {model_name} | Seed {seed}"
+    )
+
+    plt.tight_layout()
+
+    filename = f"{model_name.lower().replace(' ', '_')}_seed_{seed}.png"
+
+    plt.savefig(
+        Path(save_dir) / filename,
+        dpi=200,
+        bbox_inches="tight",
+    )
+
+    plt.show()
+    plt.close(fig)
+
 def regression(
     X_train, X_test, y_train, y_test,
     accuracy_fn=None,
@@ -429,7 +550,17 @@ def regression(
     results_per_seed = {}
 
     emotions = ["Valence", "Arousal"]
-    metric_names = ["MAE", "RMSE", "R2"]
+    metric_names = [
+    "MAE",
+    "RMSE",
+    "R2",
+    "CCC",
+    "Pearson",
+    "Spearman",
+    "Bias",
+    "MedAE",
+    "EVS",
+]
     
 
     for seed in seeds:
@@ -529,42 +660,35 @@ def regression(
 
             model.fit(X_train, y_train)
             y_pred = model.predict(X_test)
-
+            plot_actual_vs_predicted(
+                y_test,
+                y_pred,
+                seed=seed,
+                model_name=name,
+            )
             metrics = {}
 
-            for i, emotion in enumerate(emotions):
-                mae = mean_absolute_error(
-                    y_test[:, i], y_pred[:, i]
+        for i, emotion in enumerate(emotions):
+            metrics[emotion] = regression_metrics(
+                y_test[:, i],
+                y_pred[:, i],
+            )
+
+            for metric in metric_names:
+                metrics_history[name][emotion][metric].append(
+                    metrics[emotion][metric]
                 )
 
-                rmse = np.sqrt(
-                    mean_squared_error(
-                        y_test[:, i], y_pred[:, i]
-                    )
-                )
-
-                r2 = r2_score(
-                    y_test[:, i], y_pred[:, i]
-                )
-
-                metrics[emotion] = {
-                    "MAE": mae,
-                    "RMSE": rmse,
-                    "R2": r2,
-                }
-
-                # Сохраняем метрики для последующего усреднения
-                for metric in metric_names:
-                    metrics_history[name][emotion][metric].append(
-                        metrics[emotion][metric]
-                    )
-
-                print(
-                    f"  {emotion}: "
-                    f"MAE={mae:.4f}, "
-                    f"RMSE={rmse:.4f}, "
-                    f"R2={r2:.4f}"
-                )
+            print(
+                f"  {emotion}: "
+                f"MAE={metrics[emotion]['MAE']:.4f}, "
+                f"RMSE={metrics[emotion]['RMSE']:.4f}, "
+                f"R2={metrics[emotion]['R2']:.4f}, "
+                f"CCC={metrics[emotion]['CCC']:.4f}, "
+                f"Pearson={metrics[emotion]['Pearson']:.4f}, "
+                f"Spearman={metrics[emotion]['Spearman']:.4f}, "
+                f"Bias={metrics[emotion]['Bias']:.4f}"
+            )
 
             avg_metrics = {
                 metric: np.mean([
@@ -583,7 +707,6 @@ def regression(
             else:
                 accuracy_metrics = None
 
-            # Усреднённые показатели Valence и Arousal
             for metric in metric_names:
                 metrics_history_avg[name][metric].append(
                     avg_metrics[metric]
@@ -599,7 +722,6 @@ def regression(
 
         results_per_seed[seed] = results
 
-    # Средние значения и стандартные отклонения
     summary = {}
 
     print("\n" + "=" * 90)
@@ -654,7 +776,6 @@ def regression(
                     f"{acc_mean:.3f}% ± {acc_std:.3f}"
                 )
 
-        # Средние показатели Valence и Arousal
         summary[name]["Average"] = {}
 
         print("  Average:")
@@ -675,7 +796,6 @@ def regression(
                 f"{mean:.4f} ± {std:.4f}"
             )
 
-    # Итоговая таблица сравнения
     print("\n" + "=" * 115)
     print("СРАВНЕНИЕ МОДЕЛЕЙ РЕГРЕССИИ")
     print("=" * 115)
@@ -748,5 +868,5 @@ if __name__ == "__main__":
             )
 
     # run classifiers
-    classification( train_feat, test_feat, train_targets, test_targets, accuracy_fn=accuracy_fn, pca_dim=0)
-    #regression(train_clip_feat, test_clip_feat, train_va_targets, test_va_targets, accuracy_fn=accuracy_va)
+    #classification( train_feat, test_feat, train_targets, test_targets, accuracy_fn=accuracy_fn, pca_dim=0)
+    regression(train_clip_feat, test_clip_feat, train_va_targets, test_va_targets, accuracy_fn=accuracy_va)
