@@ -635,7 +635,7 @@ def regression(
                 regressor=make_pipeline(
                     StandardScaler(),
                     MLPRegressor(
-                        hidden_layer_sizes=(256, 128),
+                        hidden_layer_sizes=(512, 256),
                         activation="relu",
                         solver="adam",
                         alpha=1e-2,
