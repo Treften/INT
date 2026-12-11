@@ -94,7 +94,7 @@ def set_seed(seed):
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
 
-def get_data(dataset_root, file_list, max_num_clips=0, max_num_samples=70):
+def get_data(dataset_root, file_list, max_num_clips=0, max_num_samples=50):
     dataset_parser = AVDBParser(
         dataset_root,
         os.path.join(dataset_root, file_list),
@@ -937,7 +937,7 @@ if __name__ == "__main__":
 
     if not use_dump:
         # load dataset
-        train_data = get_data(train_dataset_root, train_file_list, max_num_clips=800)
+        train_data = get_data(train_dataset_root, train_file_list, max_num_clips=1000)
         test_data = get_data(test_dataset_root, test_file_list, max_num_clips=200)
 
         # get features
