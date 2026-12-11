@@ -31,6 +31,59 @@ from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import accuracy_score, f1_score, classification_report
+from collections import Counter
+
+
+def count_clips_by_class(data, split_name="Dataset"):
+    class_counts = Counter()
+    class_names = {}
+    clips_without_labels = 0
+    fractional_labels = 0
+
+    for clip in data:
+        if clip.labels is None:
+            clips_without_labels += 1
+            continue
+
+        # Используем готовую метку DataGroup (медиану по кадрам)
+        label = float(clip.labels)
+
+        # Сохраняем целочисленные метки как int
+        if label.is_integer():
+            label = int(label)
+        else:
+            fractional_labels += 1
+
+        class_counts[label] += 1
+
+        if clip.text_labels is not None:
+            class_names[label] = str(clip.text_labels)
+
+    total = sum(class_counts.values())
+
+    print(f"\n{'=' * 50}")
+    print(f"Распределение клипов по классам: {split_name}")
+    print(f"{'=' * 50}")
+
+    for label in sorted(class_counts):
+        count = class_counts[label]
+        percentage = count / total * 100 if total else 0
+
+        name = class_names.get(label, "")
+        class_name = f" ({name})" if name else ""
+
+        print(
+            f"Класс {label}{class_name}: "
+            f"{count} клипов ({percentage:.2f}%)"
+        )
+
+    print("-" * 50)
+    print(f"Всего клипов: {total}")
+    print(f"Клипов без меток: {clips_without_labels}")
+    print(f"Клипов с нецелочисленной медианой labels: {fractional_labels}")
+
+    return dict(class_counts)
+
 def set_seed(seed):
     random.seed(seed)
     np.random.seed(seed)
@@ -41,7 +94,7 @@ def set_seed(seed):
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
 
-def get_data(dataset_root, file_list, max_num_clips=0, max_num_samples=50):
+def get_data(dataset_root, file_list, max_num_clips=0, max_num_samples=70):
     dataset_parser = AVDBParser(
         dataset_root,
         os.path.join(dataset_root, file_list),
@@ -502,7 +555,6 @@ def plot_actual_vs_predicted(
             edgecolors="none",
         )
 
-        # Линия идеального предсказания
         ax.plot(
             [min_val, max_val],
             [min_val, max_val],
@@ -635,7 +687,7 @@ def regression(
                 regressor=make_pipeline(
                     StandardScaler(),
                     MLPRegressor(
-                        hidden_layer_sizes=(512, 256),
+                        hidden_layer_sizes=(256, 128),
                         activation="relu",
                         solver="adam",
                         alpha=1e-2,
@@ -901,7 +953,13 @@ if __name__ == "__main__":
             train_feat, train_targets, test_feat, test_targets, accuracy_fn = pickle.load(
                 f
             )
+    train_class_counts = count_clips_by_class(
+    train_data, "Train"
+)
 
+    test_class_counts = count_clips_by_class(
+        test_data, "Validation"
+    )
     # run classifiers
     classification( train_feat, test_feat, train_targets, test_targets, accuracy_fn=accuracy_fn, pca_dim=0)
     #regression(train_clip_feat, test_clip_feat, train_va_targets, test_va_targets, accuracy_fn=accuracy_va)
