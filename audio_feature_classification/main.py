@@ -531,7 +531,7 @@ if __name__ == "__main__":
     task_type = "classification"  # "classification", "regression"
     set_seed(42)
     opensmile_root_dir = Path("/content/opensmile-2.3.0")
-    opensmile_config_path = opensmile_root_dir / "config/avec2013.conf"
+    opensmile_config_path = opensmile_root_dir / "config/ComParE_2016.conf"
 
     base_dir = Path("/content/INT/data/OMGEmotionChallenge")
     train_root, test_root = base_dir / "omg_TrainVideos/frames", base_dir / "omg_ValidVideos/frames"
@@ -549,10 +549,10 @@ if __name__ == "__main__":
             train_feat, train_y, test_feat, test_y, accuracy_fn = pickle.load(f)
 
     if task_type == "classification":
-        classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="svm")
-        classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="extra_trees")
-        classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="random_forest")
-        classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="Logistic Regression")
+        # classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="svm")
+        # classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="extra_trees")
+        # classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="random_forest")
+        # classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="Logistic Regression")
         classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="MLP")
     else:
         regression(train_feat, test_feat, train_y, test_y, accuracy_fn, model_type="extra_trees")
