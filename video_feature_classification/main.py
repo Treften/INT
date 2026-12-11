@@ -938,7 +938,7 @@ if __name__ == "__main__":
     if not use_dump:
         # load dataset
         train_data = get_data(train_dataset_root, train_file_list, max_num_clips=1000)
-        test_data = get_data(test_dataset_root, test_file_list, max_num_clips=250)
+        test_data = get_data(test_dataset_root, test_file_list, max_num_clips=200)
 
         # get features
         train_feat, train_targets, train_clip_feat, train_va_targets = calc_features(train_data)
@@ -953,13 +953,13 @@ if __name__ == "__main__":
             train_feat, train_targets, test_feat, test_targets, accuracy_fn = pickle.load(
                 f
             )
-#     train_class_counts = count_clips_by_class(
-#     train_data, "Train"
-# )
+    train_class_counts = count_clips_by_class(
+    train_data, "Train"
+)
 
-#     test_class_counts = count_clips_by_class(
-#         test_data, "Validation"
-#     )
+    test_class_counts = count_clips_by_class(
+        test_data, "Validation"
+    )
     # run classifiers
     classification( train_feat, test_feat, train_targets, test_targets, accuracy_fn=accuracy_fn, pca_dim=0)
     #regression(train_clip_feat, test_clip_feat, train_va_targets, test_va_targets, accuracy_fn=accuracy_va)
