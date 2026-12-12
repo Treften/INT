@@ -320,49 +320,115 @@ def analyze_audio_dataset(
 
     return df
 
-def plot_audio_analysis(df, split_name="Dataset"):
-
+def plot_audio_analysis(
+    df,
+    split_name="Dataset",
+    output_dir="audio_analysis_plots"
+):
     if df.empty:
+        print("Нет данных для построения графиков")
         return
 
+    # Создание отдельной директории для каждой выборки
+    save_dir = Path(output_dir) / split_name.lower().replace(" ", "_")
+    save_dir.mkdir(parents=True, exist_ok=True)
+
     plots = [
-        ("duration_sec", "Продолжительность аудиозаписей", "Секунды"),
-        ("rms_dbfs", "Распределение RMS", "dBFS"),
-        ("peak_dbfs", "Распределение пиковой амплитуды", "dBFS"),
-        ("silence_ratio", "Доля тишины", "Доля"),
-        ("clipping_ratio", "Доля клиппинга", "Доля"),
-        ("zero_crossing_rate", "Zero-Crossing Rate", "ZCR"),
+        (
+            "duration_sec",
+            "Продолжительность аудиозаписей",
+            "Секунды"
+        ),
+        (
+            "rms_dbfs",
+            "Распределение RMS",
+            "dBFS"
+        ),
+        (
+            "peak_dbfs",
+            "Распределение пиковой амплитуды",
+            "dBFS"
+        ),
+        (
+            "silence_ratio",
+            "Доля тишины",
+            "Доля"
+        ),
+        (
+            "clipping_ratio",
+            "Доля клиппинга",
+            "Доля"
+        ),
+        (
+            "zero_crossing_rate",
+            "Zero-Crossing Rate",
+            "ZCR"
+        ),
     ]
 
+    # Построение и сохранение гистограмм
     for column, title, xlabel in plots:
 
-        plt.figure(figsize=(8, 4))
+        fig, ax = plt.subplots(figsize=(8, 4))
 
-        df[column].dropna().hist(bins=30)
+        values = pd.to_numeric(
+            df[column],
+            errors="coerce"
+        ).dropna()
 
-        plt.title(f"{title} — {split_name}")
-        plt.xlabel(xlabel)
-        plt.ylabel("Количество клипов")
-        plt.grid(alpha=0.3)
+        ax.hist(values, bins=30)
 
-        plt.tight_layout()
+        ax.set_title(f"{title} — {split_name}")
+        ax.set_xlabel(xlabel)
+        ax.set_ylabel("Количество клипов")
+        ax.grid(alpha=0.3)
+
+        fig.tight_layout()
+
+        # Сохранение графика
+        save_path = save_dir / f"{column}.png"
+
+        fig.savefig(
+            save_path,
+            dpi=200,
+            bbox_inches="tight"
+        )
+
         plt.show()
+        plt.close(fig)
+
+        print(f"Сохранён график: {save_path}")
 
     # Распределение частоты дискретизации
-    plt.figure(figsize=(8, 4))
+    fig, ax = plt.subplots(figsize=(8, 4))
 
     df["sample_rate"].value_counts().sort_index().plot(
-        kind="bar"
+        kind="bar",
+        ax=ax
     )
 
-    plt.title(f"Частота дискретизации — {split_name}")
-    plt.xlabel("Частота дискретизации, Гц")
-    plt.ylabel("Количество клипов")
-    plt.xticks(rotation=0)
-    plt.grid(axis="y", alpha=0.3)
+    ax.set_title(f"Частота дискретизации — {split_name}")
+    ax.set_xlabel("Частота дискретизации, Гц")
+    ax.set_ylabel("Количество клипов")
+    ax.tick_params(axis="x", rotation=0)
+    ax.grid(axis="y", alpha=0.3)
 
-    plt.tight_layout()
+    fig.tight_layout()
+
+    save_path = save_dir / "sample_rate.png"
+
+    fig.savefig(
+        save_path,
+        dpi=200,
+        bbox_inches="tight"
+    )
+
     plt.show()
+    plt.close(fig)
+
+    print(f"Сохранён график: {save_path}")
+
+    print(f"\nВсе графики сохранены в: {save_dir.resolve()}")
 
 def get_data(dataset_root, file_list, max_num_clips=0):
     parser = AVDBParser(dataset_root, file_list, max_num_clips=max_num_clips)
