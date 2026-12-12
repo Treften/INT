@@ -571,7 +571,7 @@ def classification(
 
         elif classifier == "MLP":
             estimator = MLPClassifier(
-                hidden_layer_sizes=(32, 64),
+                hidden_layer_sizes=(16, 32),
                 activation="relu",
                 solver="adam",
                 alpha=1e-4,
