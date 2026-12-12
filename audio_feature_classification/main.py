@@ -996,7 +996,7 @@ if __name__ == "__main__":
         task_type=task_type,
         experiment_name=experiment_name,
 
-        n_trials=12,
+        n_trials=30,
         validation_size=0.2,
         random_state=42,
 
