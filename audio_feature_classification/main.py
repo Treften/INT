@@ -571,7 +571,7 @@ def classification(
 
         elif classifier == "MLP":
             estimator = MLPClassifier(
-                hidden_layer_sizes=(128, 64),
+                hidden_layer_sizes=(256, 128),
                 activation="relu",
                 solver="adam",
                 alpha=1e-4,
@@ -984,29 +984,11 @@ if __name__ == "__main__":
             train_feat, train_y, test_feat, test_y, accuracy_fn = pickle.load(f)
 
     if task_type == "classification":
-        best_model, best_pred, study, test_metrics = optimize_mlp_optuna(
-        X_train=train_feat,
-        y_train=train_y,
-        train_clips=train_data,
-
-        X_test=test_feat,
-        y_test=test_y,
-        test_accuracy_fn=accuracy_fn,
-
-        task_type=task_type,
-        experiment_name=experiment_name,
-
-        n_trials=30,
-        validation_size=0.2,
-        random_state=42,
-
-        output_dir=f"optuna_mlp_{task_type}"
-)
         # classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="svm")
         # classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="extra_trees")
         # classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="random_forest")
         # classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="Logistic Regression")
-        #classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="MLP")
+        classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="MLP")
     else:
         regression(train_feat, test_feat, train_y, test_y, accuracy_fn, model_type="extra_trees")
         regression(train_feat, test_feat, train_y, test_y, accuracy_fn, model_type="svr")
