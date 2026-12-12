@@ -17,8 +17,12 @@ from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import classification_report, mean_absolute_error
 from sklearn.neural_network import MLPClassifier, MLPRegressor
-
+from collections import Counter
+import soundfile as sf
+import matplotlib.pyplot as plt
+import os
 import pandas as pd
+
 
 from sklearn.metrics import (
     accuracy_score,
@@ -36,7 +40,330 @@ from accuracy import Accuracy, AccuracyRegression
 from voice_feature_extraction import OpenSMILE
 from pytorch.common.datasets_parsers.av_parser import AVDBParser
 
+def count_clips_by_class(data, split_name="Dataset"):
+    class_counts = Counter()
+    class_names = {}
+    clips_without_labels = 0
+    fractional_labels = 0
 
+    for clip in data:
+        if clip.labels is None:
+            clips_without_labels += 1
+            continue
+
+        # Используем готовую метку DataGroup (медиану по кадрам)
+        label = float(clip.labels)
+
+        # Сохраняем целочисленные метки как int
+        if label.is_integer():
+            label = int(label)
+        else:
+            fractional_labels += 1
+
+        class_counts[label] += 1
+
+        if clip.text_labels is not None:
+            class_names[label] = str(clip.text_labels)
+
+    total = sum(class_counts.values())
+
+    print(f"\n{'=' * 50}")
+    print(f"Распределение клипов по классам: {split_name}")
+    print(f"{'=' * 50}")
+
+    for label in sorted(class_counts):
+        count = class_counts[label]
+        percentage = count / total * 100 if total else 0
+
+        name = class_names.get(label, "")
+        class_name = f" ({name})" if name else ""
+
+        print(
+            f"Класс {label}{class_name}: "
+            f"{count} клипов ({percentage:.2f}%)"
+        )
+
+    print("-" * 50)
+    print(f"Всего клипов: {total}")
+    print(f"Клипов без меток: {clips_without_labels}")
+    print(f"Клипов с нецелочисленной медианой labels: {fractional_labels}")
+
+    return dict(class_counts)
+
+def resolve_audio_path(wav_rel_path, audio_roots=None):
+    """Поиск аудиофайла по относительному или абсолютному пути."""
+
+    if wav_rel_path is None:
+        raise FileNotFoundError("Не указан путь к аудиофайлу")
+
+    path = Path(str(wav_rel_path).strip().replace("\\", "/"))
+
+    candidates = [path]
+
+    if not path.is_absolute():
+        for root in (audio_roots or []):
+            candidates.append(Path(root) / path)
+
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate.resolve()
+
+    raise FileNotFoundError(f"Аудиофайл не найден: {wav_rel_path}")
+
+
+def analyze_audio_file(
+    audio_path,
+    silence_threshold_db=-50,
+    frame_ms=20
+):
+    """
+    Анализ одного аудиофайла.
+
+    silence_threshold_db — порог определения тишины в dBFS.
+    frame_ms — размер анализируемого аудиофрагмента в миллисекундах.
+    """
+
+    audio, sr = sf.read(
+        audio_path,
+        dtype="float32",
+        always_2d=True
+    )
+
+    if len(audio) == 0:
+        raise ValueError("Пустой аудиофайл")
+
+    if not np.isfinite(audio).all():
+        raise ValueError("Аудиофайл содержит NaN или Inf")
+
+    duration = len(audio) / sr
+
+    # Среднеквадратичная амплитуда
+    rms = np.sqrt(np.mean(audio ** 2))
+
+    # Пиковая амплитуда
+    peak = np.max(np.abs(audio))
+
+    # Уровень сигнала в dBFS
+    rms_dbfs = 20 * np.log10(max(rms, 1e-12))
+    peak_dbfs = 20 * np.log10(max(peak, 1e-12))
+
+    # DC Offset
+    dc_offset = np.mean(audio)
+
+    # Доля отсчётов, близких к максимальной амплитуде
+    clipping_ratio = np.mean(np.abs(audio) >= 0.999)
+
+    # Преобразование в моносигнал для дополнительных характеристик
+    mono = np.mean(audio, axis=1)
+
+    # Zero-Crossing Rate
+    zcr = (
+        np.mean(mono[:-1] * mono[1:] < 0)
+        if len(mono) > 1 else 0.0
+    )
+
+    # Расчёт RMS для отдельных временных кадров
+    frame_length = max(1, int(sr * frame_ms / 1000))
+
+    # Дополняем последний кадр нулями при необходимости
+    padding = (-len(mono)) % frame_length
+
+    if padding:
+        mono = np.pad(mono, (0, padding))
+
+    frames = mono.reshape(-1, frame_length)
+
+    frame_rms = np.sqrt(
+        np.mean(frames ** 2, axis=1)
+    )
+
+    # Определение тишины по порогу dBFS
+    silence_threshold = 10 ** (silence_threshold_db / 20)
+
+    silence_ratio = np.mean(
+        frame_rms < silence_threshold
+    )
+
+    info = sf.info(audio_path)
+
+    return {
+        "duration_sec": duration,
+        "sample_rate": sr,
+        "channels": audio.shape[1],
+        "format": info.format,
+        "subtype": info.subtype,
+        "file_size_mb": os.path.getsize(audio_path) / (1024 ** 2),
+
+        "peak_amplitude": peak,
+        "peak_dbfs": peak_dbfs,
+        "rms": rms,
+        "rms_dbfs": rms_dbfs,
+
+        "silence_ratio": silence_ratio,
+        "clipping_ratio": clipping_ratio,
+
+        "zero_crossing_rate": zcr,
+        "dc_offset": dc_offset,
+    }
+
+def analyze_audio_dataset(
+    data,
+    split_name="Dataset",
+    audio_roots=None
+):
+    rows = []
+    errors = []
+
+    for clip in tqdm(data, desc=f"Audio analysis: {split_name}"):
+
+        try:
+            audio_path = resolve_audio_path(
+                clip.wav_rel_path,
+                audio_roots
+            )
+
+            stats = analyze_audio_file(audio_path)
+
+            stats.update({
+                "wav_rel_path": str(clip.wav_rel_path),
+                "labels": clip.labels,
+                "text_labels": clip.text_labels,
+                "valence": clip.valence,
+                "arousal": clip.arousal,
+            })
+
+            rows.append(stats)
+
+        except Exception as e:
+            errors.append({
+                "wav_rel_path": str(clip.wav_rel_path),
+                "error": str(e)
+            })
+
+    df = pd.DataFrame(rows)
+    errors_df = pd.DataFrame(errors)
+
+    print("\n" + "=" * 70)
+    print(f"Анализ аудиоданных: {split_name}")
+    print("=" * 70)
+
+    print(f"Всего клипов: {len(data)}")
+    print(f"Успешно обработано: {len(df)}")
+    print(f"Ошибок обработки: {len(errors_df)}")
+
+    if df.empty:
+        print("Нет успешно обработанных аудиофайлов")
+        return df
+
+    # Основные статистические характеристики
+    numeric_columns = [
+        "duration_sec",
+        "sample_rate",
+        "channels",
+        "file_size_mb",
+        "peak_amplitude",
+        "peak_dbfs",
+        "rms",
+        "rms_dbfs",
+        "silence_ratio",
+        "clipping_ratio",
+        "zero_crossing_rate",
+        "dc_offset",
+    ]
+
+    print("\nОсновные статистические характеристики:")
+    print(
+        df[numeric_columns]
+        .describe(percentiles=[0.25, 0.5, 0.75])
+        .round(4)
+        .to_string()
+    )
+
+    # Распределение по частоте дискретизации
+    print("\nРаспределение по частоте дискретизации:")
+    print(df["sample_rate"].value_counts().sort_index())
+
+    # Распределение по количеству каналов
+    print("\nРаспределение по количеству каналов:")
+    print(df["channels"].value_counts().sort_index())
+
+    # Статистика по эмоциональным классам
+    class_stats = df.groupby(
+        ["labels", "text_labels"],
+        dropna=False
+    ).agg(
+        clips=("duration_sec", "count"),
+        mean_duration=("duration_sec", "mean"),
+        mean_rms_dbfs=("rms_dbfs", "mean"),
+        mean_silence_ratio=("silence_ratio", "mean"),
+        mean_zcr=("zero_crossing_rate", "mean"),
+    ).reset_index()
+
+    print("\nСтатистика по эмоциональным классам:")
+    print(class_stats.round(4).to_string(index=False))
+
+    # Сохранение результатов
+    df.to_csv(
+        f"audio_analysis_{split_name}.csv",
+        index=False
+    )
+
+    class_stats.to_csv(
+        f"audio_analysis_{split_name}_by_class.csv",
+        index=False
+    )
+
+    errors_df.to_csv(
+        f"audio_analysis_{split_name}_errors.csv",
+        index=False
+    )
+
+    return df
+
+def plot_audio_analysis(df, split_name="Dataset"):
+
+    if df.empty:
+        return
+
+    plots = [
+        ("duration_sec", "Продолжительность аудиозаписей", "Секунды"),
+        ("rms_dbfs", "Распределение RMS", "dBFS"),
+        ("peak_dbfs", "Распределение пиковой амплитуды", "dBFS"),
+        ("silence_ratio", "Доля тишины", "Доля"),
+        ("clipping_ratio", "Доля клиппинга", "Доля"),
+        ("zero_crossing_rate", "Zero-Crossing Rate", "ZCR"),
+    ]
+
+    for column, title, xlabel in plots:
+
+        plt.figure(figsize=(8, 4))
+
+        df[column].dropna().hist(bins=30)
+
+        plt.title(f"{title} — {split_name}")
+        plt.xlabel(xlabel)
+        plt.ylabel("Количество клипов")
+        plt.grid(alpha=0.3)
+
+        plt.tight_layout()
+        plt.show()
+
+    # Распределение частоты дискретизации
+    plt.figure(figsize=(8, 4))
+
+    df["sample_rate"].value_counts().sort_index().plot(
+        kind="bar"
+    )
+
+    plt.title(f"Частота дискретизации — {split_name}")
+    plt.xlabel("Частота дискретизации, Гц")
+    plt.ylabel("Количество клипов")
+    plt.xticks(rotation=0)
+    plt.grid(axis="y", alpha=0.3)
+
+    plt.tight_layout()
+    plt.show()
+    
 def get_data(dataset_root, file_list, max_num_clips=0):
     parser = AVDBParser(dataset_root, file_list, max_num_clips=max_num_clips)
     data = parser.get_data()
