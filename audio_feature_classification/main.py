@@ -22,7 +22,7 @@ import soundfile as sf
 import matplotlib.pyplot as plt
 import os
 import pandas as pd
-
+from mlp_optuna_addition import optimize_mlp_optuna
 
 from sklearn.metrics import (
     accuracy_score,
@@ -946,21 +946,21 @@ if __name__ == "__main__":
         )
 
         # Анализ аудиоданных
-        train_audio_stats = analyze_audio_dataset(
-            train_data,
-            split_name="train",
-            audio_roots=[base_dir, train_root.parent]
-        )
+        # train_audio_stats = analyze_audio_dataset(
+        #     train_data,
+        #     split_name="train",
+        #     audio_roots=[base_dir, train_root.parent]
+        # )
 
-        test_audio_stats = analyze_audio_dataset(
-            test_data,
-            split_name="validation",
-            audio_roots=[base_dir, test_root.parent]
-        )
+        # test_audio_stats = analyze_audio_dataset(
+        #     test_data,
+        #     split_name="validation",
+        #     audio_roots=[base_dir, test_root.parent]
+        # )
 
-        # Визуализация
-        plot_audio_analysis(train_audio_stats, "Train")
-        plot_audio_analysis(test_audio_stats, "Validation")
+        # # Визуализация
+        # plot_audio_analysis(train_audio_stats, "Train")
+        # plot_audio_analysis(test_audio_stats, "Validation")
 
         # Извлечение признаков OpenSMILE
         train_feat, train_y, train_data = calc_features(
@@ -984,11 +984,29 @@ if __name__ == "__main__":
             train_feat, train_y, test_feat, test_y, accuracy_fn = pickle.load(f)
 
     if task_type == "classification":
+        best_model, best_pred, study, test_metrics = optimize_mlp_optuna(
+        X_train=train_feat,
+        y_train=train_y,
+        train_clips=train_data,
+
+        X_test=test_feat,
+        y_test=test_y,
+        test_accuracy_fn=accuracy_fn,
+
+        task_type=task_type,
+        experiment_name=experiment_name,
+
+        n_trials=12,
+        validation_size=0.2,
+        random_state=42,
+
+        output_dir=f"optuna_mlp_{task_type}"
+)
         # classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="svm")
         # classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="extra_trees")
         # classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="random_forest")
         # classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="Logistic Regression")
-        classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="MLP")
+        #classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="MLP")
     else:
         regression(train_feat, test_feat, train_y, test_y, accuracy_fn, model_type="extra_trees")
         regression(train_feat, test_feat, train_y, test_y, accuracy_fn, model_type="svr")
