@@ -363,7 +363,7 @@ def plot_audio_analysis(df, split_name="Dataset"):
 
     plt.tight_layout()
     plt.show()
-    
+
 def get_data(dataset_root, file_list, max_num_clips=0):
     parser = AVDBParser(dataset_root, file_list, max_num_clips=max_num_clips)
     data = parser.get_data()
@@ -866,8 +866,50 @@ if __name__ == "__main__":
 
     dump_path = Path(f"{experiment_name}_{task_type}.pickle")
     if not use_dump:
-        train_feat, train_y, train_data = calc_features(get_data(train_root, train_list, max_num_clips), opensmile_root_dir, opensmile_config_path, task_type)
-        test_feat, test_y, test_data = calc_features(get_data(test_root, test_list, max_num_clips), opensmile_root_dir, opensmile_config_path, task_type)
+        # Загрузка данных
+        train_data = get_data(
+            train_root,
+            train_list,
+            max_num_clips
+        )
+
+        test_data = get_data(
+            test_root,
+            test_list,
+            max_num_clips
+        )
+
+        # Анализ аудиоданных
+        train_audio_stats = analyze_audio_dataset(
+            train_data,
+            split_name="train",
+            audio_roots=[base_dir, train_root.parent]
+        )
+
+        test_audio_stats = analyze_audio_dataset(
+            test_data,
+            split_name="validation",
+            audio_roots=[base_dir, test_root.parent]
+        )
+
+        # Визуализация
+        plot_audio_analysis(train_audio_stats, "Train")
+        plot_audio_analysis(test_audio_stats, "Validation")
+
+        # Извлечение признаков OpenSMILE
+        train_feat, train_y, train_data = calc_features(
+            train_data,
+            opensmile_root_dir,
+            opensmile_config_path,
+            task_type
+        )
+
+        test_feat, test_y, test_data = calc_features(
+            test_data,
+            opensmile_root_dir,
+            opensmile_config_path,
+            task_type
+        )
         accuracy_fn = Accuracy(test_data, experiment_name) if task_type == "classification" else AccuracyRegression(test_data)
         with open(dump_path, "wb") as f:
             pickle.dump([train_feat, train_y, test_feat, test_y, accuracy_fn], f)
