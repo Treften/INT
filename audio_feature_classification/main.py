@@ -1311,8 +1311,8 @@ if __name__ == "__main__":
         # classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="Logistic Regression")
         classification(train_feat, test_feat, train_y, test_y, accuracy_fn, classifier="MLP")
     else:
-        regression(train_feat, test_feat, train_y, test_y, accuracy_fn, model_type="extra_trees")
-        regression(train_feat, test_feat, train_y, test_y, accuracy_fn, model_type="svr")
-        regression(train_feat, test_feat, train_y, test_y, accuracy_fn, model_type="Random Forest")
-        regression(train_feat, test_feat, train_y, test_y, accuracy_fn, model_type="Ridge")
+        # regression(train_feat, test_feat, train_y, test_y, accuracy_fn, model_type="extra_trees")
+        # regression(train_feat, test_feat, train_y, test_y, accuracy_fn, model_type="svr")
+        # regression(train_feat, test_feat, train_y, test_y, accuracy_fn, model_type="Random Forest")
+        # regression(train_feat, test_feat, train_y, test_y, accuracy_fn, model_type="Ridge")
         regression(train_feat, test_feat, train_y, test_y, accuracy_fn, model_type="MLP")
