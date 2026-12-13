@@ -10,6 +10,7 @@ from sklearn.metrics import (
     mean_squared_error,
     r2_score
 )
+import pandas as pd
 from scipy.stats import pearsonr
 
 def calculate_tolerance_metrics(
@@ -231,7 +232,7 @@ def plot_regression_scatter(
             bbox_inches="tight"
         )
 
-        plt.show()
+        #plt.show()
         plt.close(fig)
 
         print(f"Сохранён график: {save_path}")
@@ -397,7 +398,7 @@ def plot_regression_confusion_matrices(
                 bbox_inches="tight"
             )
 
-            plt.show()
+            #plt.show()
             plt.close(fig)
 
         # Сохранение числовых матриц
@@ -458,7 +459,7 @@ class Accuracy:
             / (std_predictions**2 + std_gt**2 + (pred_mean - true_mean) ** 2)
         )
         return ccc
-        def aggregate_predictions_by_clips(self, predict):
+    def aggregate_predictions_by_clips(self, predict):
 
         predict = np.asarray(predict, dtype=np.float32).reshape(-1, 2)
 
@@ -696,17 +697,17 @@ class Accuracy3D:
             target_names=self.target_names,
             level="clips"
         )
-
+        self.plot_evaluation(
+                predict,
+                level="clips",
+                model_name="extra_trees",
+                seed=42,
+                n_bins=5
+            )
         return [
             metrics[name]["accuracy"]
             for name in self.target_names
         ]
-    self.plot_evaluation(
-        predict,
-        level="clips",
-        model_name="extra_trees",
-        seed=42,
-        n_bins=5
-    )
+   
     def __call__(self, targets, predict):
         return self.by_clips(targets, predict)

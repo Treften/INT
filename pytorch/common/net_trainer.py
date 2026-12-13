@@ -44,6 +44,7 @@ class NetTrainer:
         self.net_output = None
         self.target = None
         self.current_iter = 0
+        self.val_iter=0
 
     def train(
         self,
@@ -192,6 +193,20 @@ class NetTrainer:
             valid_loss += loss.data
         print("val out of loop")
         valid_acc = accuracy_function(targets, predict)
+        evaluation_dir = os.path.join(
+        self.logs_dir,
+        "evaluation_plots",
+        f"iteration_{self.current_iter}"
+    )
+        accuracy_function.plot_evaluation(
+        predict,
+        level="clips",
+        model_name=self.experiment_name,
+        n_bins=5,
+        output_dir=evaluation_dir
+    )
+
+        self.val_iter+=1
         logger.critical(
             "%s: validate. Iteration: %d: Accuracy (valence, arousal): %.3f%% %.3f%%"
             % (self.experiment_name, self.current_iter, valid_acc[0], valid_acc[1])
