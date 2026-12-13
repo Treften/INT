@@ -15,7 +15,7 @@ dataset:
 seed: 1234
 
 net:
-  type: CNN3D
+  type: ResNet
   depth: 18
   softmax_size: 2
   fine_tune: no
