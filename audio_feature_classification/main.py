@@ -1084,7 +1084,7 @@ def regression(
                     StandardScaler(),
                     MLPRegressor(
                         hidden_layer_sizes=(128, 64),
-                        activation="relu",
+                        activation="tanh",
                         solver="adam",
                         alpha=1e-4,
                         batch_size=256,
