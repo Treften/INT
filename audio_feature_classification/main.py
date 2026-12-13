@@ -22,6 +22,7 @@ import soundfile as sf
 import matplotlib.pyplot as plt
 import os
 import pandas as pd
+from sklearn.metrics import confusion_matrix
 from mlp_optuna_addition import optimize_mlp_optuna
 
 from sklearn.metrics import (
@@ -89,6 +90,260 @@ def count_clips_by_class(data, split_name="Dataset"):
     print(f"Клипов с нецелочисленной медианой labels: {fractional_labels}")
 
     return dict(class_counts)
+def plot_confusion_matrices(
+    y_true,
+    y_pred,
+    labels,
+    target_names=None,
+    model_name="classifier",
+    seed=None,
+    output_dir="evaluation_plots"
+):
+    if target_names is None or len(target_names) != len(labels):
+        class_names = [str(x) for x in labels]
+    else:
+        class_names = list(target_names)
+
+    cm = confusion_matrix(y_true, y_pred, labels=labels)
+
+    # Нормирование по строкам
+    row_sums = cm.sum(axis=1, keepdims=True)
+
+    cm_norm = np.divide(
+        cm.astype(float),
+        row_sums,
+        out=np.zeros_like(cm, dtype=float),
+        where=row_sums != 0
+    )
+
+    save_dir = Path(output_dir) / model_name.lower().replace(" ", "_")
+    save_dir.mkdir(parents=True, exist_ok=True)
+
+    suffix = f"_seed_{seed}" if seed is not None else ""
+
+    matrices = [
+        (cm, "Матрица ошибок", f"confusion_matrix{suffix}.png", False),
+        (cm_norm, "Нормированная матрица ошибок",
+         f"confusion_matrix_normalized{suffix}.png", True)
+    ]
+
+    for matrix, title, filename, normalized in matrices:
+
+        fig, ax = plt.subplots(figsize=(8, 6))
+
+        im = ax.imshow(matrix, cmap="Blues")
+
+        fig.colorbar(im, ax=ax)
+
+        ax.set_xticks(np.arange(len(class_names)))
+        ax.set_yticks(np.arange(len(class_names)))
+
+        ax.set_xticklabels(class_names, rotation=45, ha="right")
+        ax.set_yticklabels(class_names)
+
+        ax.set_xlabel("Предсказанный класс")
+        ax.set_ylabel("Истинный класс")
+        ax.set_title(f"{title} — {model_name}")
+
+        threshold = matrix.max() / 2
+
+        for i in range(matrix.shape[0]):
+            for j in range(matrix.shape[1]):
+
+                value = matrix[i, j]
+
+                text = f"{value:.2%}" if normalized else str(int(value))
+
+                ax.text(
+                    j, i, text,
+                    ha="center",
+                    va="center",
+                    color="white" if value > threshold else "black"
+                )
+
+        fig.tight_layout()
+
+        fig.savefig(
+            save_dir / filename,
+            dpi=200,
+            bbox_inches="tight"
+        )
+
+        plt.show()
+        plt.close(fig)
+
+    # Сохранение матриц в CSV
+    pd.DataFrame(
+        cm,
+        index=class_names,
+        columns=class_names
+    ).to_csv(save_dir / f"confusion_matrix{suffix}.csv")
+
+    pd.DataFrame(
+        cm_norm,
+        index=class_names,
+        columns=class_names
+    ).to_csv(save_dir / f"confusion_matrix_normalized{suffix}.csv")
+
+    return cm, cm_norm
+
+def calculate_tolerance_metrics(y_true, y_pred, tolerance):
+
+    y_true = np.asarray(y_true).reshape(-1, 2)
+    y_pred = np.asarray(y_pred).reshape(-1, 2)
+
+    emotions = ["Valence", "Arousal"]
+
+    results = {}
+
+    for i, emotion in enumerate(emotions):
+
+        valid = (
+            np.isfinite(y_true[:, i]) &
+            np.isfinite(y_pred[:, i])
+        )
+
+        errors = np.abs(
+            y_true[valid, i] - y_pred[valid, i]
+        )
+
+        within = errors <= tolerance
+
+        count = int(within.sum())
+        total = int(valid.sum())
+
+        percentage = count / total * 100 if total else np.nan
+
+        results[emotion] = {
+            "within_tolerance_count": count,
+            "total_count": total,
+            "within_tolerance_percent": percentage
+        }
+
+    return results
+
+def plot_regression_scatter(
+    y_true,
+    y_pred,
+    model_name="regressor",
+    seed=None,
+    tolerance=0.1,
+    output_dir="evaluation_plots"
+):
+
+    y_true = np.asarray(y_true).reshape(-1, 2)
+    y_pred = np.asarray(y_pred).reshape(-1, 2)
+
+    emotions = ["Valence", "Arousal"]
+
+    save_dir = Path(output_dir) / model_name.lower().replace(" ", "_")
+    save_dir.mkdir(parents=True, exist_ok=True)
+
+    for i, emotion in enumerate(emotions):
+
+        valid = (
+            np.isfinite(y_true[:, i]) &
+            np.isfinite(y_pred[:, i])
+        )
+
+        true = y_true[valid, i]
+        pred = y_pred[valid, i]
+
+        if len(true) == 0:
+            continue
+
+        error = np.abs(true - pred)
+
+        mae = mean_absolute_error(true, pred)
+
+        rmse = np.sqrt(mean_squared_error(true, pred))
+
+        r2 = r2_score(true, pred) if len(true) > 1 else np.nan
+
+        tolerance_percent = np.mean(error <= tolerance) * 100
+
+        # Границы графика
+        min_value = min(true.min(), pred.min())
+        max_value = max(true.max(), pred.max())
+
+        margin = max(
+            (max_value - min_value) * 0.05,
+            tolerance * 0.1,
+            1e-3
+        )
+
+        lower = min_value - tolerance - margin
+        upper = max_value + tolerance + margin
+
+        line = np.linspace(lower, upper, 200)
+
+        fig, ax = plt.subplots(figsize=(7, 7))
+
+        ax.scatter(
+            true,
+            pred,
+            alpha=0.55,
+            s=25
+        )
+
+        # Идеальное совпадение
+        ax.plot(
+            line,
+            line,
+            "--",
+            label="Идеальное совпадение"
+        )
+
+        # Границы допуска
+        ax.plot(
+            line,
+            line + tolerance,
+            ":",
+            label=f"Допуск ±{tolerance}"
+        )
+
+        ax.plot(
+            line,
+            line - tolerance,
+            ":"
+        )
+
+        ax.set_xlim(lower, upper)
+        ax.set_ylim(lower, upper)
+
+        ax.set_aspect("equal", adjustable="box")
+
+        ax.set_xlabel(f"Истинное значение {emotion}")
+        ax.set_ylabel(f"Предсказанное значение {emotion}")
+
+        ax.set_title(
+            f"{emotion}\n"
+            f"MAE={mae:.3f}, RMSE={rmse:.3f}, "
+            f"R²={r2:.3f}\n"
+            f"Попадание в допуск: {tolerance_percent:.2f}%"
+        )
+
+        ax.grid(alpha=0.3)
+        ax.legend()
+
+        fig.tight_layout()
+
+        suffix = f"_seed_{seed}" if seed is not None else ""
+
+        fig.savefig(
+            save_dir / f"{emotion.lower()}_scatter{suffix}.png",
+            dpi=200,
+            bbox_inches="tight"
+        )
+
+        plt.show()
+        plt.close(fig)
+
+        print(
+            f"{emotion}: MAE={mae:.4f}, "
+            f"RMSE={rmse:.4f}, R2={r2:.4f}, "
+            f"допуск={tolerance_percent:.2f}%"
+        )
 
 def resolve_audio_path(wav_rel_path, audio_roots=None):
     """Поиск аудиофайла по относительному или абсолютному пути."""
@@ -505,6 +760,7 @@ def classification(
     pca_dim=0,
     classifier="svm",
     seeds=(42, 123, 2),
+    output_dir="evaluation_plots"
 ):
     X_train = np.asarray(X_train, dtype=float)
     X_test = np.asarray(X_test, dtype=float)
@@ -673,7 +929,16 @@ def classification(
         f"Macro-F1: "
         f"{results_per_seed[best_seed]['macro_f1']:.4f}"
     )
-
+        # Матрицы ошибок для лучшего seed по Macro-F1
+    plot_confusion_matrices(
+        y_test,
+        best_pred,
+        labels=accuracy_fn.labels,
+        target_names=accuracy_fn.target_names,
+        model_name=classifier,
+        seed=best_seed,
+        output_dir=output_dir
+    )
     return best_model, best_pred
 def make_regression_accuracy_table(
     results_per_seed,
@@ -684,6 +949,7 @@ def make_regression_accuracy_table(
 
     metric_labels = {
         "accuracy": f"Accuracy@{threshold}",
+        "within_tolerance_percent": f"Within tolerance ±{threshold} (%)",
         "error_mean": "Excess Error Mean",
         "error_std": "Excess Error Std",
     }
@@ -729,6 +995,8 @@ def regression(
     accuracy_fn,
     model_type="extra_trees",
     seeds=(42, 123, 2),
+    tolerance=None,
+    output_dir="evaluation_plots"
 ):
     X_train = np.asarray(X_train, dtype=float)
     X_test = np.asarray(X_test, dtype=float)
@@ -745,7 +1013,11 @@ def regression(
 
     if accuracy_fn is None:
         raise ValueError("accuracy_fn не должен быть None")
+    if tolerance is None:
+        tolerance = float(accuracy_fn.threshold)
 
+    if not np.isfinite(tolerance) or tolerance < 0:
+        raise ValueError("Некорректное значение tolerance")
     X_train[~np.isfinite(X_train)] = np.nan
     X_test[~np.isfinite(X_test)] = np.nan
 
@@ -754,6 +1026,7 @@ def regression(
     predictions_per_seed = {}
 
     emotions = ["Valence", "Arousal"]
+    tolerance_rows = []
 
     for seed in seeds:
         print("\n" + "=" * 25 + f" Seed: {seed} " + "=" * 25)
@@ -870,7 +1143,38 @@ def regression(
             y_test,
             pred,
         )
+        # Подсчёт попаданий в допуск
+        tolerance_metrics = calculate_tolerance_metrics(
+            y_test,
+            pred,
+            tolerance
+        )
 
+        for emotion in emotions:
+
+            metrics = tolerance_metrics[emotion]
+
+            accuracy_metrics[emotion]["within_tolerance_percent"] = (
+                metrics["within_tolerance_percent"]
+            )
+
+            tolerance_rows.append({
+                "Model": model_type,
+                "Seed": seed,
+                "Emotion": emotion,
+                "Tolerance": tolerance,
+                "Within tolerance": metrics["within_tolerance_count"],
+                "Total": metrics["total_count"],
+                "Within tolerance (%)": metrics["within_tolerance_percent"]
+            })
+
+            print(
+                f"{emotion}: "
+                f"попадание в допуск ±{tolerance}: "
+                f"{metrics['within_tolerance_count']}/"
+                f"{metrics['total_count']} "
+                f"({metrics['within_tolerance_percent']:.2f}%)"
+            )
         results_per_seed[seed] = accuracy_metrics
         models_per_seed[seed] = model
         predictions_per_seed[seed] = pred
@@ -879,7 +1183,7 @@ def regression(
     table = make_regression_accuracy_table(
         results_per_seed,
         model_type,
-        accuracy_fn.threshold,
+        tolerance,
     )
 
     print("\n" + "=" * 90)
@@ -896,6 +1200,18 @@ def regression(
 
     table.to_csv(filename, index=False)
 
+    # Сохранение статистики попадания в допуск
+    save_dir = (
+        Path(output_dir) /
+        model_type.lower().replace(" ", "_")
+    )
+
+    save_dir.mkdir(parents=True, exist_ok=True)
+
+    pd.DataFrame(tolerance_rows).to_csv(
+        save_dir / "tolerance_metrics_by_seed.csv",
+        index=False
+    )
     # Возвращаем модель с наибольшей Accuracy в среднем
     mean_accuracy = {
         seed: np.mean([
@@ -915,7 +1231,15 @@ def regression(
 
     print(f"\nЛучшая модель: seed={best_seed}")
     print(f"Средняя Accuracy: {mean_accuracy[best_seed]:.3f}%")
-
+    # Scatter plot для лучшей модели
+    plot_regression_scatter(
+        y_test,
+        best_pred,
+        model_name=model_type,
+        seed=best_seed,
+        tolerance=tolerance,
+        output_dir=output_dir
+    )
     return best_model, best_pred
 
 
