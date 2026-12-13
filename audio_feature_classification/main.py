@@ -575,8 +575,8 @@ def classification(
                 activation="relu",
                 solver="adam",
                 alpha=1e-4,
-                batch_size=128,
-                learning_rate_init=1e-3,
+                batch_size=256,
+                learning_rate_init=1e-4,
                 max_iter=400,
                 early_stopping=True,
                 validation_fraction=0.15,
@@ -945,24 +945,21 @@ if __name__ == "__main__":
             max_num_clips
         )
 
-        # Анализ аудиоданных
-        # train_audio_stats = analyze_audio_dataset(
-        #     train_data,
-        #     split_name="train",
-        #     audio_roots=[base_dir, train_root.parent]
-        # )
+        train_audio_stats = analyze_audio_dataset(
+            train_data,
+            split_name="train",
+            audio_roots=[base_dir, train_root.parent]
+        )
 
-        # test_audio_stats = analyze_audio_dataset(
-        #     test_data,
-        #     split_name="validation",
-        #     audio_roots=[base_dir, test_root.parent]
-        # )
+        test_audio_stats = analyze_audio_dataset(
+            test_data,
+            split_name="validation",
+            audio_roots=[base_dir, test_root.parent]
+        )
 
-        # # Визуализация
-        # plot_audio_analysis(train_audio_stats, "Train")
-        # plot_audio_analysis(test_audio_stats, "Validation")
+        plot_audio_analysis(train_audio_stats, "Train")
+        plot_audio_analysis(test_audio_stats, "Validation")
 
-        # Извлечение признаков OpenSMILE
         train_feat, train_y, train_data = calc_features(
             train_data,
             opensmile_root_dir,
