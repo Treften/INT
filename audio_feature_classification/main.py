@@ -575,7 +575,7 @@ def classification(
                 activation="relu",
                 solver="adam",
                 alpha=1e-4,
-                batch_size=512,
+                batch_size=128,
                 learning_rate_init=1e-3,
                 max_iter=400,
                 early_stopping=True,
