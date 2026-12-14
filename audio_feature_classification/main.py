@@ -1083,8 +1083,8 @@ def regression(
                 regressor=make_pipeline(
                     StandardScaler(),
                     MLPRegressor(
-                        hidden_layer_sizes=(128, 64),
-                        activation="tanh",
+                        hidden_layer_sizes=(256, 128),
+                        activation="relu",
                         solver="adam",
                         alpha=1e-4,
                         batch_size=256,
