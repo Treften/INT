@@ -32,7 +32,519 @@ from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import accuracy_score, f1_score, classification_report
 from collections import Counter
+import pandas as pd
 
+def safe_float(value):
+    """Безопасное преобразование значения в float."""
+    try:
+        value = float(value)
+        return value if np.isfinite(value) else np.nan
+    except (TypeError, ValueError):
+        return np.nan
+
+
+def get_valid_landmarks(sample):
+    """
+    Проверяет landmarks и возвращает первые 68 точек,
+    если они корректны.
+    """
+    if sample.landmarks is None:
+        return None
+
+    try:
+        points = np.asarray(sample.landmarks, dtype=np.float32)
+
+        if (
+            points.ndim != 2
+            or points.shape[1] != 2
+            or len(points) < 68
+            or not np.isfinite(points[:68]).all()
+        ):
+            return None
+
+        return points[:68]
+
+    except (TypeError, ValueError):
+        return None
+
+def analyze_video_data(
+    data,
+    split_name="Train",
+    save_dir="video_analysis",
+):
+    Path(save_dir).mkdir(parents=True, exist_ok=True)
+
+    clip_records = []
+    frame_records = []
+
+    for clip_idx, clip in enumerate(
+        tqdm(data, desc=f"Analyzing {split_name}")
+    ):
+        samples = clip.data_samples
+
+        valid_landmarks = 0
+        images_loaded = 0
+
+        for frame_idx, sample in enumerate(samples):
+
+            points = get_valid_landmarks(sample)
+
+            if points is not None:
+                valid_landmarks += 1
+
+            image = getattr(sample, "image", None)
+
+            if image is not None:
+                images_loaded += 1
+
+            frame_records.append({
+                "clip": clip_idx,
+                "frame": frame_idx,
+                "label": safe_float(sample.labels),
+                "text_label": (
+                    str(sample.text_labels)
+                    if sample.text_labels is not None
+                    else None
+                ),
+                "valence": safe_float(sample.valence),
+                "arousal": safe_float(sample.arousal),
+                "landmarks_valid": points is not None,
+                "image_loaded": image is not None,
+            })
+
+        clip_records.append({
+            "clip": clip_idx,
+            "num_frames": len(samples),
+            "valid_landmarks": valid_landmarks,
+            "invalid_landmarks": len(samples) - valid_landmarks,
+            "landmark_valid_ratio": (
+                valid_landmarks / len(samples)
+                if samples else np.nan
+            ),
+            "images_loaded": images_loaded,
+            "label": safe_float(clip.labels),
+            "text_label": (
+                str(clip.text_labels)
+                if clip.text_labels is not None
+                else None
+            ),
+            "valence": safe_float(clip.valence),
+            "arousal": safe_float(clip.arousal),
+        })
+
+    clips_df = pd.DataFrame(clip_records)
+    frames_df = pd.DataFrame(frame_records)
+
+    # Сохраняем таблицы.
+    clips_df.to_csv(
+        Path(save_dir) / "clips_analysis.csv",
+        index=False,
+    )
+
+    frames_df.to_csv(
+        Path(save_dir) / "frames_analysis.csv",
+        index=False,
+    )
+
+    print(f"\n{'=' * 60}")
+    print(f"Анализ видеоданных: {split_name}")
+    print(f"{'=' * 60}")
+
+    print(f"Количество клипов: {len(clips_df)}")
+    print(f"Количество кадров: {len(frames_df)}")
+
+    print("\nКоличество кадров на клип:")
+    print(clips_df["num_frames"].describe().round(2))
+
+    total_frames = len(frames_df)
+
+    if total_frames:
+        valid_ratio = frames_df["landmarks_valid"].mean() * 100
+        image_ratio = frames_df["image_loaded"].mean() * 100
+
+        print("\nКачество данных:")
+        print(
+            f"Корректные landmarks: "
+            f"{frames_df['landmarks_valid'].sum()} "
+            f"({valid_ratio:.2f}%)"
+        )
+        print(
+            f"Загруженные изображения: "
+            f"{frames_df['image_loaded'].sum()} "
+            f"({image_ratio:.2f}%)"
+        )
+
+    print("\nСтатистика Valence:")
+    print(frames_df["valence"].describe().round(4))
+
+    print("\nСтатистика Arousal:")
+    print(frames_df["arousal"].describe().round(4))
+
+    # ------------------------------------------------
+    # 1. Количество кадров в клипах
+    # ------------------------------------------------
+
+    fig, ax = plt.subplots(figsize=(9, 5))
+
+    ax.hist(
+        clips_df["num_frames"],
+        bins=30,
+        edgecolor="black",
+        alpha=0.75,
+    )
+
+    ax.set_title(f"Number of frames per clip — {split_name}")
+    ax.set_xlabel("Number of frames")
+    ax.set_ylabel("Number of clips")
+    ax.grid(alpha=0.3)
+
+    plt.tight_layout()
+    plt.savefig(
+        Path(save_dir) / "frames_per_clip.png",
+        dpi=200,
+        bbox_inches="tight",
+    )
+    plt.show()
+    plt.close(fig)
+
+    # ------------------------------------------------
+    # 2. Распределение Valence и Arousal
+    # ------------------------------------------------
+
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+
+    for ax, column, title in zip(
+        axes,
+        ["valence", "arousal"],
+        ["Valence distribution", "Arousal distribution"],
+    ):
+        values = frames_df[column].dropna()
+
+        ax.hist(
+            values,
+            bins=40,
+            edgecolor="black",
+            alpha=0.75,
+        )
+
+        ax.set_title(title)
+        ax.set_xlabel(column.capitalize())
+        ax.set_ylabel("Number of frames")
+        ax.grid(alpha=0.3)
+
+    fig.suptitle(f"Emotion dimensions — {split_name}")
+
+    plt.tight_layout()
+    plt.savefig(
+        Path(save_dir) / "valence_arousal_distribution.png",
+        dpi=200,
+        bbox_inches="tight",
+    )
+    plt.show()
+    plt.close(fig)
+
+    # ------------------------------------------------
+    # 3. Связь Valence и Arousal
+    # ------------------------------------------------
+
+    va = frames_df[["valence", "arousal"]].dropna()
+
+    if len(va) > 0:
+        fig, ax = plt.subplots(figsize=(7, 6))
+
+        ax.scatter(
+            va["valence"],
+            va["arousal"],
+            alpha=0.25,
+            s=12,
+            edgecolors="none",
+        )
+
+        ax.set_title(f"Valence vs Arousal — {split_name}")
+        ax.set_xlabel("Valence")
+        ax.set_ylabel("Arousal")
+        ax.grid(alpha=0.3)
+
+        plt.tight_layout()
+        plt.savefig(
+            Path(save_dir) / "valence_arousal_scatter.png",
+            dpi=200,
+            bbox_inches="tight",
+        )
+        plt.show()
+        plt.close(fig)
+
+    # ------------------------------------------------
+    # 4. Распределение классов эмоций
+    # ------------------------------------------------
+
+    labels = frames_df["label"].dropna()
+
+    if len(labels) > 0:
+        counts = labels.value_counts().sort_index()
+
+        names = (
+            frames_df.dropna(subset=["label"])
+            .groupby("label")["text_label"]
+            .agg(
+                lambda x: next(
+                    (v for v in x if v not in (None, "None", "nan")),
+                    ""
+                )
+            )
+        )
+
+        tick_labels = [
+            f"{int(label) if label.is_integer() else label}\n"
+            f"{names.get(label, '')}"
+            for label in counts.index
+        ]
+
+        fig, ax = plt.subplots(figsize=(10, 5))
+
+        ax.bar(
+            range(len(counts)),
+            counts.values,
+            edgecolor="black",
+            alpha=0.8,
+        )
+
+        ax.set_xticks(range(len(counts)))
+        ax.set_xticklabels(tick_labels)
+
+        ax.set_title(f"Emotion class distribution — {split_name}")
+        ax.set_xlabel("Emotion class")
+        ax.set_ylabel("Number of frames")
+        ax.grid(axis="y", alpha=0.3)
+
+        plt.tight_layout()
+        plt.savefig(
+            Path(save_dir) / "emotion_distribution.png",
+            dpi=200,
+            bbox_inches="tight",
+        )
+        plt.show()
+        plt.close(fig)
+
+    # ------------------------------------------------
+    # 5. Качество landmarks
+    # ------------------------------------------------
+
+    quality_counts = frames_df["landmarks_valid"].value_counts()
+
+    fig, ax = plt.subplots(figsize=(7, 5))
+
+    ax.bar(
+        ["Valid", "Invalid"],
+        [
+            int(quality_counts.get(True, 0)),
+            int(quality_counts.get(False, 0)),
+        ],
+        edgecolor="black",
+    )
+
+    ax.set_title(f"Facial landmarks quality — {split_name}")
+    ax.set_ylabel("Number of frames")
+    ax.grid(axis="y", alpha=0.3)
+
+    plt.tight_layout()
+    plt.savefig(
+        Path(save_dir) / "landmarks_quality.png",
+        dpi=200,
+        bbox_inches="tight",
+    )
+    plt.show()
+    plt.close(fig)
+
+    print(f"\nГрафики и таблицы сохранены в: {save_dir}")
+
+    return clips_df, frames_df
+
+def visualize_video_samples(
+    data,
+    save_dir="video_analysis",
+    max_examples=8,
+):
+    Path(save_dir).mkdir(parents=True, exist_ok=True)
+
+    if not data:
+        print("Нет данных для визуализации.")
+        return
+
+    indices = np.linspace(
+        0,
+        len(data) - 1,
+        min(max_examples, len(data)),
+        dtype=int,
+    )
+
+    ncols = 4
+    nrows = int(np.ceil(len(indices) / ncols))
+
+    fig, axes = plt.subplots(
+        nrows,
+        ncols,
+        figsize=(16, 4 * nrows),
+    )
+
+    axes = np.asarray(axes).reshape(-1)
+
+    for ax, clip_idx in zip(axes, indices):
+
+        clip = data[clip_idx]
+
+        # Выбираем кадры, для которых изображение загружено.
+        candidates = [
+            (i, sample)
+            for i, sample in enumerate(clip.data_samples)
+            if getattr(sample, "image", None) is not None
+        ]
+
+        if not candidates:
+            ax.set_title(f"Clip {clip_idx}: no image")
+            ax.axis("off")
+            continue
+
+        # Берём кадр примерно из середины клипа.
+        frame_idx, sample = candidates[len(candidates) // 2]
+
+        image = np.asarray(sample.image)
+
+        if image.ndim == 3 and image.shape[2] == 3:
+            image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+        elif image.ndim == 3 and image.shape[2] == 4:
+            image = cv2.cvtColor(image, cv2.COLOR_BGRA2RGBA)
+
+        ax.imshow(image)
+
+        points = get_valid_landmarks(sample)
+
+        if points is not None:
+            ax.scatter(
+                points[:, 0],
+                points[:, 1],
+                s=8,
+                c="red",
+                alpha=0.8,
+            )
+
+        ax.set_title(
+            f"Clip {clip_idx}, frame {frame_idx}\n"
+            f"Valence={safe_float(sample.valence):.2f}, "
+            f"Arousal={safe_float(sample.arousal):.2f}"
+        )
+
+        ax.axis("off")
+
+    # Скрываем пустые ячейки.
+    for ax in axes[len(indices):]:
+        ax.axis("off")
+
+    fig.suptitle("Video frames with facial landmarks", fontsize=15)
+
+    plt.tight_layout()
+
+    plt.savefig(
+        Path(save_dir) / "landmarks_examples.png",
+        dpi=200,
+        bbox_inches="tight",
+    )
+
+    plt.show()
+    plt.close(fig)
+
+def plot_clip_timeline(
+    data,
+    clip_index,
+    save_dir="video_analysis/timelines",
+):
+    Path(save_dir).mkdir(parents=True, exist_ok=True)
+
+    if not 0 <= clip_index < len(data):
+        raise IndexError(f"Некорректный индекс клипа: {clip_index}")
+
+    clip = data[clip_index]
+    samples = clip.data_samples
+
+    if not samples:
+        print(f"Клип {clip_index} не содержит кадров.")
+        return
+
+    frame_indices = np.arange(len(samples))
+
+    valence = np.asarray([
+        safe_float(sample.valence)
+        for sample in samples
+    ])
+
+    arousal = np.asarray([
+        safe_float(sample.arousal)
+        for sample in samples
+    ])
+
+    labels = np.asarray([
+        safe_float(sample.labels)
+        for sample in samples
+    ])
+
+    fig, axes = plt.subplots(
+        3,
+        1,
+        figsize=(13, 9),
+        sharex=True,
+    )
+
+    # Valence
+    axes[0].plot(
+        frame_indices,
+        valence,
+        linewidth=1.2,
+    )
+
+    axes[0].set_title("Valence")
+    axes[0].set_ylabel("Valence")
+    axes[0].grid(alpha=0.3)
+
+    # Arousal
+    axes[1].plot(
+        frame_indices,
+        arousal,
+        linewidth=1.2,
+    )
+
+    axes[1].set_title("Arousal")
+    axes[1].set_ylabel("Arousal")
+    axes[1].grid(alpha=0.3)
+
+    # Классовые метки
+    axes[2].step(
+        frame_indices,
+        labels,
+        where="mid",
+        linewidth=1.2,
+    )
+
+    axes[2].set_title("Emotion labels")
+    axes[2].set_xlabel("Frame index")
+    axes[2].set_ylabel("Emotion class")
+    axes[2].grid(alpha=0.3)
+
+    fig.suptitle(
+        f"Emotional dynamics — Clip {clip_index}\n"
+        f"Clip Valence={safe_float(clip.valence):.3f}, "
+        f"Clip Arousal={safe_float(clip.arousal):.3f}"
+    )
+
+    plt.tight_layout()
+
+    plt.savefig(
+        Path(save_dir) / f"clip_{clip_index}_timeline.png",
+        dpi=200,
+        bbox_inches="tight",
+    )
+
+    plt.show()
+    plt.close(fig)
 
 def count_clips_by_class(data, split_name="Dataset"):
     class_counts = Counter()
@@ -940,7 +1452,44 @@ if __name__ == "__main__":
         train_data = get_data(train_dataset_root, train_file_list, max_num_clips=0)
         test_data = get_data(test_dataset_root, test_file_list, max_num_clips=0)
 
-        # get features
+        train_clips_df, train_frames_df = analyze_video_data(
+        train_data,
+        split_name="Train",
+        save_dir="video_analysis/train",
+    )
+
+        test_clips_df, test_frames_df = analyze_video_data(
+            test_data,
+            split_name="Validation",
+            save_dir="video_analysis/validation",
+        )
+
+        # Примеры изображений с landmarks
+        visualize_video_samples(
+            train_data,
+            save_dir="video_analysis/train",
+            max_examples=8,
+        )
+
+        visualize_video_samples(
+            test_data,
+            save_dir="video_analysis/validation",
+            max_examples=8,
+        )
+
+        # Временная динамика нескольких клипов
+        for idx in sorted(set([
+            0,
+            len(train_data) // 2,
+            len(train_data) - 1,
+        ])):
+            if idx >= 0:
+                plot_clip_timeline(
+                    train_data,
+                    clip_index=idx,
+                    save_dir="video_analysis/train/timelines",
+                )
+
         train_feat, train_targets, train_clip_feat, train_va_targets = calc_features(train_data)
         test_feat, test_targets, test_clip_feat, test_va_targets = calc_features(test_data)
 
