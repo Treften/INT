@@ -1449,8 +1449,8 @@ if __name__ == "__main__":
 
     if not use_dump:
         # load dataset
-        train_data = get_data(train_dataset_root, train_file_list, max_num_clips=1500)
-        test_data = get_data(test_dataset_root, test_file_list, max_num_clips=0)
+        train_data = get_data(train_dataset_root, train_file_list, max_num_clips=1000)
+        test_data = get_data(test_dataset_root, test_file_list, max_num_clips=200)
 
         train_clips_df, train_frames_df = analyze_video_data(
         train_data,

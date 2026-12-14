@@ -206,7 +206,7 @@ class NetTrainer:
         predict,
         level="clips",
         model_name=self.experiment_name,
-        n_bins=5,
+        n_bins=10,
         output_dir=evaluation_dir
     )
 
