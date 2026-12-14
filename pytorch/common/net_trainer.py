@@ -126,18 +126,14 @@ class NetTrainer:
             )
 
             batch = train_data_batcher.next_batch()
-            data, target, class_ids = batch_processor.pre_processing(batch)
+            data, target = batch_processor.pre_processing(batch)
 
             optimizer.zero_grad()
 
             logits = model(data)
-
-            loss = loss_function(
-                logits,
-                target,
-                class_ids=class_ids,
-                use_weights=True
-            )
+            #print("logits:", logits.shape)
+            #print("target:", target.shape)
+            loss = loss_function(logits, target)
 
             loss.backward()
             optimizer.step()
@@ -188,12 +184,7 @@ class NetTrainer:
             data, target = batch_processor.pre_processing(batch)
             #print("preprocessing finished", flush=True)
             logits = model(data)
-
-            loss = loss_function(
-                logits,
-                target,
-                use_weights=False
-            )
+            loss = loss_function(logits, target)
             processed += len(batch.data_samples)
             if (processed % 3200 == 0):
                 print(f"Validation: {processed}/{42956}", flush=True)
