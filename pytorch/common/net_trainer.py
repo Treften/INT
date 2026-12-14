@@ -193,11 +193,15 @@ class NetTrainer:
             valid_loss += loss.data
         print("val out of loop")
         valid_acc = accuracy_function(targets, predict)
+        self.val_iter += 1
+
         evaluation_dir = os.path.join(
-        self.logs_dir,
-        "evaluation_plots",
-        f"iteration_{self.current_iter}"
-    )
+            self.logs_dir,
+            "evaluation_plots",
+            f"validation_{self.val_iter:04d}_step_{self.current_iter:08d}"
+        )
+
+        print(f"Saving evaluation plots to: {evaluation_dir}")
         accuracy_function.plot_evaluation(
         predict,
         level="clips",
@@ -206,7 +210,7 @@ class NetTrainer:
         output_dir=evaluation_dir
     )
 
-        self.val_iter+=1
+
         logger.critical(
             "%s: validate. Iteration: %d: Accuracy (valence, arousal): %.3f%% %.3f%%"
             % (self.experiment_name, self.current_iter, valid_acc[0], valid_acc[1])
