@@ -648,7 +648,7 @@ class Accuracy3D:
         # Подсчёт попаданий в допуск
         metrics = calculate_tolerance_metrics(
             targets,
-            predictions,
+            predict,
             threshold=self.threshold,
             target_names=self.target_names
         )
