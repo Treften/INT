@@ -23,10 +23,17 @@ class SimpleBatchProcessor(AbstractBatchProcessor):
         data = torchBatch.data
         target = torchBatch.labels
 
+        class_ids = torch.tensor(
+        [
+        int(sample.labels)
+        for sample in batch.data_samples
+        ],
+        dtype=torch.long
+    )
         if self.cuda_id != -1:
             data, target = data.to(self.cuda_id), target.to(self.cuda_id)
 
-        return data, target
+        return data, target, class_ids
 
     def post_processing(self, data):
         """Returns processing batch."""
