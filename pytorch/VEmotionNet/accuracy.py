@@ -526,12 +526,11 @@ class Accuracy:
             )
 
         # Подсчёт попаданий в допуск
-        metrics = print_tolerance_metrics(
+        metrics = calculate_tolerance_metrics(
             targets,
             predictions,
             threshold=self.threshold,
-            target_names=self.target_names,
-            level=level
+            target_names=self.target_names
         )
 
         # Scatter plot
@@ -616,13 +615,6 @@ class Accuracy:
             target_names=self.target_names,
             level="clips"
         )
-        self.plot_evaluation(
-        predict,
-        level="clips",
-        model_name="extra_trees",
-        seed=42,
-        n_bins=5
-    )
         return [
             metrics[name]["accuracy"]
             for name in self.target_names
@@ -654,12 +646,11 @@ class Accuracy3D:
         predict = np.asarray(predict, dtype=np.float32).reshape(-1, 2)
 
         # Подсчёт попаданий в допуск
-        metrics = print_tolerance_metrics(
+        metrics = calculate_tolerance_metrics(
             targets,
-            predict,
+            predictions,
             threshold=self.threshold,
-            target_names=self.target_names,
-            level="clips"
+            target_names=self.target_names
         )
 
         # Scatter plot
@@ -697,13 +688,7 @@ class Accuracy3D:
             target_names=self.target_names,
             level="clips"
         )
-        self.plot_evaluation(
-                predict,
-                level="clips",
-                model_name="extra_trees",
-                seed=42,
-                n_bins=5
-            )
+
         return [
             metrics[name]["accuracy"]
             for name in self.target_names
