@@ -174,7 +174,7 @@ class CNN3D(nn.Module):
             nn.ReLU(inplace=True),
         )
 
-        self.head = nn.Linear(128, output_size)
+        self.head = nn.Linear(64, output_size)
         
     def forward(self, x):
         #print("3D input:", x.shape)
