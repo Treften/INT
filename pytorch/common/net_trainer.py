@@ -26,6 +26,14 @@ class NetTrainer:
         :param cuda_id: id of cuda device for training
         :param experiment_name: unique id for current experiment
         """
+        # Лучший этап валидации
+        self.best_val_score = -np.inf
+        self.best_val_iter = None
+        self.best_val_metrics = None
+        self.best_val_loss = None
+
+        # История всех валидаций
+        self.validation_history = []
         if split_summary:
             self.train_summary = SummaryWriter(
                 os.path.join(logs_dir, experiment_name + "_train")
@@ -161,7 +169,41 @@ class NetTrainer:
                 model.train()
 
             self.current_iter += 1
+        # Итоговые результаты лучшей валидации
+        self.print_best_validation()
+    def print_best_validation(self):
 
+        if self.best_val_metrics is None:
+            print("Нет результатов валидации")
+            return
+
+        print("\n" + "=" * 70)
+        print("ЛУЧШИЙ ЭТАП ВАЛИДАЦИИ")
+        print("=" * 70)
+
+        print(f"Validation iteration: {self.best_val_iter}")
+
+        print(
+            f"Valence Accuracy: "
+            f"{self.best_val_metrics[0]:.3f}%"
+        )
+
+        print(
+            f"Arousal Accuracy: "
+            f"{self.best_val_metrics[1]:.3f}%"
+        )
+
+        print(
+            f"Mean Accuracy: "
+            f"{self.best_val_score:.3f}%"
+        )
+
+        print(
+            f"Validation Loss: "
+            f"{self.best_val_loss:.6f}"
+        )
+
+        print("=" * 70)
     def val(
         self,
         model,
@@ -193,7 +235,6 @@ class NetTrainer:
             valid_loss += loss.data
         print("val out of loop")
         valid_acc = accuracy_function(targets, predict)
-        self.val_iter += 1
 
         evaluation_dir = os.path.join(
             self.logs_dir,
@@ -222,9 +263,96 @@ class NetTrainer:
             "valid_accuracy_arousal", valid_acc[1], global_step=self.current_iter
         )
 
-        valid_loss *= self.batch_size / val_data_batcher.data_sampler.get_dataset_size()
-        logger.critical(
-            "%s: validate. Iteration: %d: Loss: %f"
-            % (self.experiment_name, self.current_iter, valid_loss)
+        # Нормализация validation loss
+        valid_loss *= (
+            self.batch_size /
+            val_data_batcher.data_sampler.get_dataset_size()
         )
-        self.val_summary.add_scalar("loss", valid_loss, global_step=self.current_iter)
+
+        valid_loss_value = float(
+            valid_loss.detach().cpu().item()
+            if torch.is_tensor(valid_loss)
+            else valid_loss
+        )
+
+        # Метрики должны содержать Accuracy Valence и Arousal
+        valid_acc = np.asarray(valid_acc, dtype=float).reshape(-1)
+
+        if len(valid_acc) != 2 or not np.isfinite(valid_acc).all():
+            raise ValueError(
+                f"Некорректные validation metrics: {valid_acc}"
+            )
+
+        # Средняя Accuracy двух эмоциональных характеристик
+        val_score = float(np.mean(valid_acc))
+
+        # Проверяем, достигнуто ли новое лучшее качество
+        is_best = val_score > self.best_val_score
+
+        if is_best:
+
+            self.best_val_score = val_score
+            self.best_val_iter = self.current_iter
+
+            self.best_val_metrics = valid_acc.copy()
+            self.best_val_loss = valid_loss_value
+
+            print("\n" + "=" * 70)
+            print("ОБНАРУЖЕН НОВЫЙ ЛУЧШИЙ ЭТАП ВАЛИДАЦИИ")
+            print("=" * 70)
+
+            self.print_best_validation()
+
+        # Сохраняем метрики текущей валидации
+        history_row = {
+            "validation": self.val_iter,
+            "iteration": self.current_iter,
+            "valence_accuracy": valid_acc[0],
+            "arousal_accuracy": valid_acc[1],
+            "mean_accuracy": val_score,
+            "validation_loss": valid_loss_value,
+            "is_best": is_best
+        }
+
+        self.validation_history.append(history_row)
+
+        # Обновляем отметку о лучшем этапе
+        for row in self.validation_history:
+            row["is_best"] = (
+                row["iteration"] == self.best_val_iter
+            )
+
+        # Сохраняем историю в CSV
+        import pandas as pd
+
+        history_dir = os.path.join(
+            self.logs_dir,
+            "validation_metrics"
+        )
+
+        os.makedirs(history_dir, exist_ok=True)
+
+        history_path = os.path.join(
+            history_dir,
+            f"{self.experiment_name}_history.csv"
+        )
+
+        pd.DataFrame(self.validation_history).to_csv(
+            history_path,
+            index=False
+        )
+
+        print(f"Validation history saved: {history_path}")
+
+        # TensorBoard
+        self.val_summary.add_scalar(
+            "loss",
+            valid_loss_value,
+            global_step=self.current_iter
+        )
+
+        self.val_summary.add_scalar(
+            "mean_accuracy",
+            val_score,
+            global_step=self.current_iter
+        )
