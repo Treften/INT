@@ -83,7 +83,7 @@ train:
   experiment_name: EmoV2_step4
 
 losses:
-  MSE:
+  CCC:
     w: 1
 
 
