@@ -154,7 +154,12 @@ class CNN3D(nn.Module):
         super().__init__()
 
         self.features = nn.Sequential(
-            nn.Conv3d(in_channels, 64, kernel_size=3, padding=1),
+            nn.Conv3d(in_channels, 32, kernel_size=3, padding=1),
+            nn.BatchNorm3d(32),
+            nn.ReLU(inplace=True),
+            nn.MaxPool3d(kernel_size=(1, 2, 2)),
+
+            nn.Conv3d(32, 64, kernel_size=3, padding=1),
             nn.BatchNorm3d(64),
             nn.ReLU(inplace=True),
             nn.MaxPool3d(kernel_size=(1, 2, 2)),
@@ -164,17 +169,12 @@ class CNN3D(nn.Module):
             nn.ReLU(inplace=True),
             nn.MaxPool3d(kernel_size=(1, 2, 2)),
 
-            nn.Conv3d(128, 256, kernel_size=3, padding=1),
-            nn.BatchNorm3d(256),
-            nn.ReLU(inplace=True),
-            nn.MaxPool3d(kernel_size=(1, 2, 2)),
-
-            nn.Conv3d(256, 256, kernel_size=3, padding=1),
-            nn.BatchNorm3d(256),
+            nn.Conv3d(128, 128, kernel_size=3, padding=1),
+            nn.BatchNorm3d(128),
             nn.ReLU(inplace=True),
         )
 
-        self.head = nn.Linear(256, output_size)
+        self.head = nn.Linear(128, output_size)
         
     def forward(self, x):
         #print("3D input:", x.shape)
