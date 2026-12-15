@@ -1472,7 +1472,7 @@ if __name__ == "__main__":
             use_random_gray=True,
             use_cutout=True,
         )
-                train_clips_df, train_frames_df = analyze_video_data(
+        train_clips_df, train_frames_df = analyze_video_data(
         train_data,
         split_name="Train",
         save_dir="video_analysis/train",
