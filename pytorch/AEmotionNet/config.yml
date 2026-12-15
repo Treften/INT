@@ -77,9 +77,7 @@ train:
 
 losses:
   MAE:
-    w: 0.5
-  CCC:
-    w: 0.5
+    w: 1
 
 
 ini_net:
