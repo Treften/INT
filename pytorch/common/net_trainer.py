@@ -243,20 +243,20 @@ class NetTrainer:
         )
 
         print(f"Saving evaluation plots to: {evaluation_dir}")
-        accuracy_function.plot_evaluation(
-        predict,
-        level="clips",
-        model_name=self.experiment_name,
-        n_bins=10,
-        output_dir=evaluation_dir
-    )
         # accuracy_function.plot_evaluation(
-        #     targets,
-        #     predict,
-        #     model_name=self.experiment_name,
-        #     n_bins=10,
-        #     output_dir=evaluation_dir
-        # )
+        # predict,
+        # level="clips",
+        # model_name=self.experiment_name,
+        # n_bins=10,
+        # output_dir=evaluation_dir
+    # )
+        accuracy_function.plot_evaluation(
+            targets,
+            predict,
+            model_name=self.experiment_name,
+            n_bins=10,
+            output_dir=evaluation_dir
+        )
 
         logger.critical(
             "%s: validate. Iteration: %d: Accuracy (valence, arousal): %.3f%% %.3f%%"
