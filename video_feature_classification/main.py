@@ -1451,8 +1451,28 @@ if __name__ == "__main__":
         # load dataset
         train_data = get_data(train_dataset_root, train_file_list, max_num_clips=1000)
         test_data = get_data(test_dataset_root, test_file_list, max_num_clips=200)
+        from visualize_test_augmentations import visualize_test_augmentations
 
-        train_clips_df, train_frames_df = analyze_video_data(
+        visualize_test_augmentations(
+            test_data,
+            save_dir="video_analysis/validation/augmentations",
+            max_examples=4,
+
+            image_size=(224, 224),  # размер из конфигурации обучения
+            crop_size=224,
+            pad=28,
+
+            color="BGR",
+            mean=(0.0, 0.0, 0.0),  # заменить реальными значениями
+            scale=1.0,              # заменить реальным значением
+
+            use_mirroring=True,
+            use_random_crop=True,
+            use_center_crop=False,
+            use_random_gray=True,
+            use_cutout=True,
+        )
+                train_clips_df, train_frames_df = analyze_video_data(
         train_data,
         split_name="Train",
         save_dir="video_analysis/train",

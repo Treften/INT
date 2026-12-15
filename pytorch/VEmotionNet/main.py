@@ -21,7 +21,7 @@ from collections import Counter
 from pytorch.common.batcher.batch_processor import BatchProcessor4D
 from pytorch.common.datasets_parsers.av_parser import AVDBParser
 from pytorch.common.group_random_sampler import GroupRandomSampler
-from pytorch.common.image_processor import TorchImageProcessor
+from pytorch.common.image_processor import TorchImageProcessor, vi
 from pytorch.common.images_batcher import ImagesBatcher
 from pytorch.common.logging.logging_control import create_logger
 from pytorch.common.losses import *
@@ -157,6 +157,12 @@ def train():
         color=params["preproc"]["aug"]["color"],
         use_random_gray=params["preproc"]["aug"]["use_random_gray"],
     )
+    visualize_augmentations(
+    processor=image_processor,
+    data=train_data,
+    save_dir="video_analysis/augmentations/train",
+    max_examples=5,
+)
     valid_image_processor = TorchImageProcessor(
         image_size=[
             params["preproc"]["data_frame"]["width"],
