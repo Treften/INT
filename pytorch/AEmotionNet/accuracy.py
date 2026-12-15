@@ -625,74 +625,74 @@ class Accuracy:
         return self.by_clips(predict)
 
 
-class Accuracy3D:
-    def __init__(self, data, depth, threshold=0.1):
-        super().__init__()
-        self.depth = depth
-        self.threshold = threshold
-        self.target_names = ["Valence", "Arousal"]
+# class Accuracy3D:
+#     def __init__(self, data, depth, threshold=0.1):
+#         super().__init__()
+#         self.depth = depth
+#         self.threshold = threshold
+#         self.target_names = ["Valence", "Arousal"]
 
-    def plot_evaluation(
-        self,
-        targets,
-        predict,
-        model_name="regressor",
-        seed=None,
-        n_bins=5,
-        output_dir="evaluation_plots"
-    ):
+#     def plot_evaluation(
+#         self,
+#         targets,
+#         predict,
+#         model_name="regressor",
+#         seed=None,
+#         n_bins=5,
+#         output_dir="evaluation_plots"
+#     ):
 
-        targets = np.asarray(targets, dtype=np.float32).reshape(-1, 2)
-        predict = np.asarray(predict, dtype=np.float32).reshape(-1, 2)
+#         targets = np.asarray(targets, dtype=np.float32).reshape(-1, 2)
+#         predict = np.asarray(predict, dtype=np.float32).reshape(-1, 2)
 
-        # Подсчёт попаданий в допуск
-        metrics = calculate_tolerance_metrics(
-            targets,
-            predict,
-            threshold=self.threshold,
-            target_names=self.target_names
-        )
+#         # Подсчёт попаданий в допуск
+#         metrics = calculate_tolerance_metrics(
+#             targets,
+#             predict,
+#             threshold=self.threshold,
+#             target_names=self.target_names
+#         )
 
-        # Scatter plot
-        plot_regression_scatter(
-            targets,
-            predict,
-            threshold=self.threshold,
-            target_names=self.target_names,
-            model_name=model_name,
-            seed=seed,
-            level="clips",
-            output_dir=output_dir
-        )
+#         # Scatter plot
+#         plot_regression_scatter(
+#             targets,
+#             predict,
+#             threshold=self.threshold,
+#             target_names=self.target_names,
+#             model_name=model_name,
+#             seed=seed,
+#             level="clips",
+#             output_dir=output_dir
+#         )
 
-        # Матрицы ошибок
-        plot_regression_confusion_matrices(
-            targets,
-            predict,
-            target_names=self.target_names,
-            n_bins=n_bins,
-            model_name=model_name,
-            seed=seed,
-            level="clips",
-            output_dir=output_dir
-        )
+#         # Матрицы ошибок
+#         plot_regression_confusion_matrices(
+#             targets,
+#             predict,
+#             target_names=self.target_names,
+#             n_bins=n_bins,
+#             model_name=model_name,
+#             seed=seed,
+#             level="clips",
+#             output_dir=output_dir
+#         )
 
-        return metrics
+#         return metrics
     
-    def by_clips(self, targets, predict):
+#     def by_clips(self, targets, predict):
 
-        metrics = print_tolerance_metrics(
-            targets,
-            predict,
-            threshold=self.threshold,
-            target_names=self.target_names,
-            level="clips"
-        )
+#         metrics = print_tolerance_metrics(
+#             targets,
+#             predict,
+#             threshold=self.threshold,
+#             target_names=self.target_names,
+#             level="clips"
+#         )
 
-        return [
-            metrics[name]["accuracy"]
-            for name in self.target_names
-        ]
+#         return [
+#             metrics[name]["accuracy"]
+#             for name in self.target_names
+#         ]
    
-    def __call__(self, targets, predict):
-        return self.by_clips(targets, predict)
+#     def __call__(self, targets, predict):
+#         return self.by_clips(targets, predict)
