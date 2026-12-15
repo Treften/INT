@@ -16,7 +16,8 @@ class StatisticsPooling(nn.Module):
         var = var.mean(dim=-1)    # [B, C]
 
         # [B, 2*C]
-        return torch.cat([mean, var], dim=1)
+        # return torch.cat([mean, var], dim=1)
+        return mean 
 
     
 class STPNet(nn.Module):
@@ -71,7 +72,7 @@ class STPNet(nn.Module):
             self.features,
             # [B, C, F, T] -> [B, 2*C]
             self.pool,
-            nn.Linear(2 * channels, 256),
+            nn.Linear(channels, 256),
             nn.ReLU(inplace=True),
             nn.Dropout(p=0.3),
             nn.Linear(256, num_classes),
