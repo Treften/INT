@@ -17,7 +17,7 @@ class StatisticsPooling(nn.Module):
 
         # [B, 2*C]
         # return torch.cat([mean, var], dim=1)
-        return mean 
+        return var 
 
     
 class STPNet(nn.Module):
